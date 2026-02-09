@@ -11,6 +11,19 @@ class ForecastCurrent(BaseModel):
     is_day: int | None = None
 
 
+
+# --- Daily Forecast Models ---
+class DailyForecastDay(BaseModel):
+    date: str
+    temperature_min: float
+    temperature_max: float
+    weather_code: int
+    humidity: float
+    wind_speed: float
+
+class DailyForecastResponse(BaseModel):
+    daily: list[DailyForecastDay]
+
 class ForecastResponse(BaseModel):
     latitude: float
     longitude: float

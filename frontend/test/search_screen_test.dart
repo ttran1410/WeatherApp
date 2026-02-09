@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/location_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
 import 'package:frontend/models/current_conditions.dart';
+import 'package:frontend/models/daily_forecast.dart';
 import 'package:frontend/screens/search_screen.dart';
 import 'package:frontend/services/api_client.dart';
 
@@ -88,6 +89,28 @@ class FakeCurrentConditionsDelayed implements CurrentConditionsApi {
     String timezone = 'auto',
   }) {
     return completer.future;
+  }
+}
+
+class FakeDailyForecastSuccess implements DailyForecastApi {
+  @override
+  Future<DailyForecastResponse> fetchDailyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    return DailyForecastResponse(
+      daily: [
+        const DailyForecastDay(
+          date: '2026-02-09',
+          temperatureMin: 10,
+          temperatureMax: 15,
+          weatherCode: 1,
+          humidity: 80,
+          windSpeed: 5,
+        ),
+      ],
+    );
   }
 }
 
@@ -472,5 +495,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('current-conditions-updated')), findsOneWidget);
+  });
+
+  testWidgets('renders daily forecast section below current conditions', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          dailyForecastApi: FakeDailyForecastSuccess(),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('daily-forecast-header')), findsOneWidget);
+
+    final currentCardBottom =
+        tester.getBottomLeft(find.byKey(const Key('current-conditions-card'))).dy;
+    final forecastHeaderTop =
+        tester.getTopLeft(find.byKey(const Key('daily-forecast-header'))).dy;
+    expect(forecastHeaderTop, greaterThan(currentCardBottom));
   });
 }
