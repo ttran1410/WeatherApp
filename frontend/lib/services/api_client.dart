@@ -2,6 +2,39 @@ import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../models/city_suggestion.dart';
 import '../models/current_conditions.dart';
+import '../models/daily_forecast.dart';
+
+/// Custom exception for missing API base URL
+class MissingApiBaseUrlException implements Exception {
+  final String message;
+  MissingApiBaseUrlException([this.message = 'API_BASE_URL is not set']);
+  @override
+  String toString() => 'MissingApiBaseUrlException: $message';
+}
+
+/// Custom exception for failed API responses
+class ApiResponseException implements Exception {
+  final String message;
+  final int? statusCode;
+  ApiResponseException(this.message, [this.statusCode]);
+  @override
+  String toString() => 'ApiResponseException: $message (status: $statusCode)';
+}
+
+/// Custom exception for parsing errors
+class ApiParsingException implements Exception {
+  final String message;
+  ApiParsingException(this.message);
+  @override
+  String toString() => 'ApiParsingException: $message';
+}
+abstract class DailyForecastApi {
+  Future<DailyForecastResponse> fetchDailyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  });
+}
 
 abstract class CitySearchApi {
   Future<List<CitySuggestion>> searchCity(String query);
@@ -15,8 +48,51 @@ abstract class CurrentConditionsApi {
   });
 }
 
-class ApiClient implements CitySearchApi, CurrentConditionsApi {
+class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi {
   ApiClient({Dio? dio}) : _dio = dio ?? Dio();
+  @override
+  Future<DailyForecastResponse> fetchDailyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    final baseUrl = dotenv.env['API_BASE_URL'];
+    if (baseUrl == null || baseUrl.isEmpty) {
+      throw MissingApiBaseUrlException();
+    }
+    try {
+      final response = await _dio.get(
+        '$baseUrl/api/daily-forecast',
+        queryParameters: {
+          'lat': lat,
+          'lon': lon,
+          'timezone': timezone,
+        },
+      );
+      if (response.statusCode != 200) {
+        throw ApiResponseException(
+          'Failed to fetch daily forecast',
+          response.statusCode,
+        );
+      }
+      final data = response.data;
+      if (data == null) {
+        throw ApiParsingException('Daily forecast response is null');
+      }
+      if (data is! Map<String, dynamic>) {
+        throw ApiParsingException('Unexpected response format for daily forecast: ${data.runtimeType}');
+      }
+      try {
+        return DailyForecastResponse.fromJson(data);
+      } catch (e) {
+        throw ApiParsingException('Failed to parse DailyForecastResponse: $e');
+      }
+    } on DioError catch (e) {
+      throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } catch (e) {
+      throw ApiParsingException('Error parsing daily forecast: $e');
+    }
+  }
 
   final Dio _dio;
 
@@ -26,27 +102,46 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi {
     if (trimmed.length < 2) {
       return [];
     }
-
     final baseUrl = dotenv.env['API_BASE_URL'];
     if (baseUrl == null || baseUrl.isEmpty) {
-      throw Exception('API_BASE_URL is not set');
+      throw MissingApiBaseUrlException();
     }
-
-    final response = await _dio.get(
-      '$baseUrl/api/geocoding',
-      queryParameters: {'q': trimmed},
-    );
-
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch suggestions');
+    try {
+      final response = await _dio.get(
+        '$baseUrl/api/geocoding',
+        queryParameters: {'q': trimmed},
+      );
+      if (response.statusCode != 200) {
+        throw ApiResponseException('Failed to fetch suggestions', response.statusCode);
+      }
+      final data = response.data;
+      if (data == null) {
+        throw ApiParsingException('City suggestions response is null');
+      }
+      if (data is! Map<String, dynamic>) {
+        throw ApiParsingException('Unexpected response format for city suggestions: ${data.runtimeType}');
+      }
+      final resultsRaw = data['results'];
+      if (resultsRaw == null) {
+        return [];
+      }
+      if (resultsRaw is! List) {
+        throw ApiParsingException('City suggestions results field is not a List: ${resultsRaw.runtimeType}');
+      }
+      try {
+        final results = resultsRaw
+            .cast<Map<String, dynamic>>()
+            .map(CitySuggestion.fromJson)
+            .toList();
+        return results;
+      } catch (e) {
+        throw ApiParsingException('Failed to parse CitySuggestion list: $e');
+      }
+    } on DioError catch (e) {
+      throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } catch (e) {
+      throw ApiParsingException('Error parsing city suggestions: $e');
     }
-
-    final data = response.data as Map<String, dynamic>;
-    final results = (data['results'] as List? ?? [])
-        .cast<Map<String, dynamic>>()
-        .map(CitySuggestion.fromJson)
-        .toList();
-    return results;
   }
 
   @override
@@ -57,27 +152,43 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi {
   }) async {
     final baseUrl = dotenv.env['API_BASE_URL'];
     if (baseUrl == null || baseUrl.isEmpty) {
-      throw Exception('API_BASE_URL is not set');
+      throw MissingApiBaseUrlException();
     }
-
-    final response = await _dio.get(
-      '$baseUrl/api/forecast',
-      queryParameters: {
-        'lat': lat,
-        'lon': lon,
-        'timezone': timezone,
-      },
-    );
-
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch current conditions');
+    try {
+      final response = await _dio.get(
+        '$baseUrl/api/forecast',
+        queryParameters: {
+          'lat': lat,
+          'lon': lon,
+          'timezone': timezone,
+        },
+      );
+      if (response.statusCode != 200) {
+        throw ApiResponseException('Failed to fetch current conditions', response.statusCode);
+      }
+      final data = response.data;
+      if (data == null) {
+        throw ApiParsingException('Current conditions response is null');
+      }
+      if (data is! Map<String, dynamic>) {
+        throw ApiParsingException('Unexpected response format for current conditions: ${data.runtimeType}');
+      }
+      final currentRaw = data['current'];
+      if (currentRaw == null) {
+        throw ApiParsingException('Current conditions missing in response');
+      }
+      if (currentRaw is! Map<String, dynamic>) {
+        throw ApiParsingException('Current conditions field is not a Map: ${currentRaw.runtimeType}');
+      }
+      try {
+        return CurrentConditions.fromJson(currentRaw);
+      } catch (e) {
+        throw ApiParsingException('Failed to parse CurrentConditions: $e');
+      }
+    } on DioError catch (e) {
+      throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } catch (e) {
+      throw ApiParsingException('Error parsing current conditions: $e');
     }
-
-    final data = response.data as Map<String, dynamic>;
-    final current = data['current'] as Map<String, dynamic>?;
-    if (current == null) {
-      throw Exception('Current conditions missing');
-    }
-    return CurrentConditions.fromJson(current);
   }
 }
