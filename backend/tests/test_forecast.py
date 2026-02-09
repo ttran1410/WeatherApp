@@ -8,7 +8,7 @@ from app.services import open_meteo
 from app.services.open_meteo import UpstreamError
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_missing_lat():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -16,7 +16,7 @@ async def test_forecast_missing_lat():
         assert res.status_code == 400
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_missing_lon():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -24,7 +24,7 @@ async def test_forecast_missing_lon():
         assert res.status_code == 400
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_invalid_lat():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -32,7 +32,7 @@ async def test_forecast_invalid_lat():
         assert res.status_code == 400
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_success(monkeypatch):
     async def fake_fetch(lat: float, lon: float, timezone: str):
         return ForecastResponse(
@@ -60,7 +60,7 @@ async def test_forecast_success(monkeypatch):
         assert data["current"]["temperature"] == 10.5
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_upstream_error(monkeypatch):
     async def fake_fetch(lat: float, lon: float, timezone: str):
         raise UpstreamError("fail")
@@ -83,7 +83,7 @@ def test_env_overrides_for_forecast_timeout(monkeypatch):
     assert open_meteo._get_forecast_timeout() == 4.2
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_forecast_invalid_json_response(monkeypatch):
     class FakeResponse:
         status_code = 200
