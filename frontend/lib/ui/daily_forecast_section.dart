@@ -7,6 +7,7 @@ import 'daily_forecast_day_card.dart';
 import 'daily_forecast_details.dart';
 import 'daily_forecast_header.dart';
 import 'daily_forecast_states.dart';
+import 'daily_forecast_view_model.dart';
 import 'weather_presenter.dart';
 
 class DailyForecastSection extends StatefulWidget {
@@ -28,13 +29,24 @@ class DailyForecastSection extends StatefulWidget {
 class _DailyForecastSectionState extends State<DailyForecastSection> {
   static const double _desktopBreakpoint = 1024;
 
-  int _selectedDayIndex = 0;
-  int? _hoveredDayIndex;
+  late final DailyForecastViewModel _viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel = DailyForecastViewModel();
+  }
+
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: Listenable.merge([widget.controller, _viewModel]),
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -80,21 +92,13 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
 
   bool _isDesktop(double width) => width >= _desktopBreakpoint;
 
-  int _safeSelectedIndex(List<DailyForecastDay> days) {
-    if (days.isEmpty) return 0;
-    final int max = days.length - 1;
-    if (_selectedDayIndex < 0) return 0;
-    if (_selectedDayIndex > max) return max;
-    return _selectedDayIndex;
-  }
-
   Widget _buildContent(
     BuildContext context,
     List<DailyForecastDay> days, {
     required DateTime? lastUpdated,
     required bool isDesktop,
   }) {
-    final int selectedIndex = _safeSelectedIndex(days);
+    final int selectedIndex = _viewModel.safeSelectedIndex(days.length);
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(
@@ -177,17 +181,13 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
               day: days[i],
               index: i,
               isDesktop: true,
-              isSelected: _safeSelectedIndex(days) == i,
-              isHovered: _hoveredDayIndex == i,
+              isSelected: _viewModel.safeSelectedIndex(days.length) == i,
+              isHovered: _viewModel.hoveredDayIndex == i,
               onActivate: () {
-                setState(() {
-                  _selectedDayIndex = i;
-                });
+                _viewModel.selectDay(i);
               },
               onHoverChanged: (hovered) {
-                setState(() {
-                  _hoveredDayIndex = hovered ? i : null;
-                });
+                _viewModel.setHoveredDay(hovered ? i : null);
               },
             ),
           );
