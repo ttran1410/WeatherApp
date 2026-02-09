@@ -1,6 +1,10 @@
 import httpx
 import os
 from typing import List
+
+from pydantic import ValidationError
+
+from app.models.forecast import ForecastCurrent, ForecastResponse
 from app.models.geocoding import GeocodingResult
 
 
@@ -25,6 +29,23 @@ def _get_timeout() -> float:
         raise ValueError("GEOCODING_TIMEOUT_SECONDS must be a number") from exc
 
 
+def _get_forecast_base_url() -> str:
+    base_url = os.getenv("FORECAST_BASE_URL")
+    if not base_url:
+        raise ValueError("FORECAST_BASE_URL is not set")
+    return base_url
+
+
+def _get_forecast_timeout() -> float:
+    timeout_value = os.getenv("FORECAST_TIMEOUT_SECONDS")
+    if not timeout_value:
+        raise ValueError("FORECAST_TIMEOUT_SECONDS is not set")
+    try:
+        return float(timeout_value)
+    except ValueError as exc:
+        raise ValueError("FORECAST_TIMEOUT_SECONDS must be a number") from exc
+
+
 async def search_geocoding(query: str, count: int = 10) -> List[GeocodingResult]:
     url = _get_base_url()
     timeout = httpx.Timeout(_get_timeout())
@@ -45,3 +66,46 @@ async def search_geocoding(query: str, count: int = 10) -> List[GeocodingResult]
             )
             for item in raw_results
         ]
+
+
+async def fetch_current_conditions(
+    latitude: float,
+    longitude: float,
+    timezone: str = "auto",
+) -> ForecastResponse:
+    url = _get_forecast_base_url()
+    timeout = httpx.Timeout(_get_forecast_timeout())
+    params = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "timezone": timezone or "auto",
+        "current": "temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,relative_humidity_2m,is_day",
+    }
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.get(url, params=params)
+        if response.status_code != 200:
+            raise UpstreamError(f"Open-Meteo error: {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise UpstreamError("Open-Meteo response invalid") from exc
+        current = data.get("current") or {}
+        if not current:
+            raise UpstreamError("Open-Meteo response missing current block")
+        try:
+            return ForecastResponse(
+                latitude=data.get("latitude", latitude),
+                longitude=data.get("longitude", longitude),
+                timezone=data.get("timezone", timezone or "auto"),
+                current=ForecastCurrent(
+                    time=current.get("time"),
+                    temperature=current.get("temperature_2m"),
+                    weather_code=current.get("weather_code"),
+                    wind_speed=current.get("wind_speed_10m"),
+                    wind_direction=current.get("wind_direction_10m"),
+                    humidity=current.get("relative_humidity_2m"),
+                    is_day=current.get("is_day"),
+                ),
+            )
+        except (TypeError, ValueError, ValidationError) as exc:
+            raise UpstreamError("Open-Meteo response invalid") from exc
