@@ -1,0 +1,42 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../models/city_suggestion.dart';
+
+abstract class CitySearchApi {
+  Future<List<CitySuggestion>> searchCity(String query);
+}
+
+class ApiClient implements CitySearchApi {
+  ApiClient({Dio? dio}) : _dio = dio ?? Dio();
+
+  final Dio _dio;
+
+  @override
+  Future<List<CitySuggestion>> searchCity(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 2) {
+      return [];
+    }
+
+    final baseUrl = dotenv.env['API_BASE_URL'];
+    if (baseUrl == null || baseUrl.isEmpty) {
+      throw Exception('API_BASE_URL is not set');
+    }
+
+    final response = await _dio.get(
+      '$baseUrl/api/geocoding',
+      queryParameters: {'q': trimmed},
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to fetch suggestions');
+    }
+
+    final data = response.data as Map<String, dynamic>;
+    final results = (data['results'] as List? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(CitySuggestion.fromJson)
+        .toList();
+    return results;
+  }
+}
