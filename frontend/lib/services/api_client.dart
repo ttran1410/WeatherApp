@@ -89,6 +89,10 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi
       }
     } on DioError catch (e) {
       throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } on ApiResponseException {
+      rethrow;
+    } on ApiParsingException {
+      rethrow;
     } catch (e) {
       throw ApiParsingException('Error parsing daily forecast: $e');
     }
@@ -139,6 +143,10 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi
       }
     } on DioError catch (e) {
       throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } on ApiResponseException {
+      rethrow;
+    } on ApiParsingException {
+      rethrow;
     } catch (e) {
       throw ApiParsingException('Error parsing city suggestions: $e');
     }
@@ -187,6 +195,10 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi
       }
     } on DioError catch (e) {
       throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } on ApiResponseException {
+      rethrow;
+    } on ApiParsingException {
+      rethrow;
     } catch (e) {
       throw ApiParsingException('Error parsing current conditions: $e');
     }

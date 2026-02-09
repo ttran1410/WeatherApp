@@ -74,6 +74,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _clearQuery() {
     _debounce?.cancel();
+    _requestId++;
     _controller.clear();
     setState(() {
       _query = '';
@@ -99,6 +100,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
 
     if (trimmed.length < 2) {
+      _requestId++;
       setState(() {
         _suggestions = [];
         _isLoading = false;

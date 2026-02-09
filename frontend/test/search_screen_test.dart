@@ -384,6 +384,80 @@ void main() {
     expect(api.calls, ['Lon']);
   });
 
+  testWidgets('ignores stale results when query is cleared during an in-flight request', (tester) async {
+    final completer = Completer<List<CitySuggestion>>();
+    final api = FakeApiDelayed(completer);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.clear));
+    await tester.pumpAndSettle();
+
+    completer.complete([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('suggestion-list')), findsNothing);
+    expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
+  });
+
+  testWidgets('ignores stale results when query becomes shorter than two characters', (tester) async {
+    final completer = Completer<List<CitySuggestion>>();
+    final api = FakeApiDelayed(completer);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'L');
+    await tester.pumpAndSettle();
+
+    completer.complete([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('suggestion-list')), findsNothing);
+    expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
+  });
+
   testWidgets('shows current conditions loading state', (tester) async {
     final completer = Completer<CurrentConditions>();
     final api = FakeApiSuccess([

@@ -53,7 +53,7 @@ void main() {
     expect(results.first.name, 'London');
   });
 
-  test('throws on non-200 response', () async {
+  test('throws ApiResponseException on non-200 response', () async {
     final dio = Dio();
     final adapter = DioAdapter(dio: dio);
     final baseUrl = dotenv.env['API_BASE_URL']!;
@@ -66,6 +66,28 @@ void main() {
 
     final client = ApiClient(dio: dio);
 
-    expect(() => client.searchCity('Lon'), throwsException);
+    expect(
+      () => client.searchCity('Lon'),
+      throwsA(isA<ApiResponseException>()),
+    );
+  });
+
+  test('throws ApiParsingException on invalid results shape', () async {
+    final dio = Dio();
+    final adapter = DioAdapter(dio: dio);
+    final baseUrl = dotenv.env['API_BASE_URL']!;
+
+    adapter.onGet(
+      '$baseUrl/api/geocoding',
+      (server) => server.reply(200, {'results': {}}),
+      queryParameters: {'q': 'Lon'},
+    );
+
+    final client = ApiClient(dio: dio);
+
+    expect(
+      () => client.searchCity('Lon'),
+      throwsA(isA<ApiParsingException>()),
+    );
   });
 }

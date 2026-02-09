@@ -52,7 +52,7 @@ void main() {
     expect(result.humidity, 60);
   });
 
-  test('fetchCurrentConditions throws on non-200', () async {
+  test('fetchCurrentConditions throws ApiResponseException on non-200', () async {
     final dio = Dio();
     final adapter = DioAdapter(dio: dio);
     final api = ApiClient(dio: dio);
@@ -69,7 +69,33 @@ void main() {
 
     expect(
       () => api.fetchCurrentConditions(lat: 51.5, lon: -0.1),
-      throwsException,
+      throwsA(isA<ApiResponseException>()),
+    );
+  });
+
+  test('fetchCurrentConditions throws ApiParsingException on invalid current block', () async {
+    final dio = Dio();
+    final adapter = DioAdapter(dio: dio);
+    final api = ApiClient(dio: dio);
+
+    adapter.onGet(
+      'https://example.test/api/forecast',
+      (server) => server.reply(200, {
+        'latitude': 51.5,
+        'longitude': -0.1,
+        'timezone': 'Europe/London',
+        'current': 'bad-shape',
+      }),
+      queryParameters: {
+        'lat': 51.5,
+        'lon': -0.1,
+        'timezone': 'auto',
+      },
+    );
+
+    expect(
+      () => api.fetchCurrentConditions(lat: 51.5, lon: -0.1),
+      throwsA(isA<ApiParsingException>()),
     );
   });
 }
