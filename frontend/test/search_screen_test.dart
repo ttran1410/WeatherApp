@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:frontend/controllers/location_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
 import 'package:frontend/screens/search_screen.dart';
 import 'package:frontend/services/api_client.dart';
@@ -50,7 +51,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api),
+        home: SearchScreen(
+          api: api,
+          locationController: LocationController(),
+        ),
       ),
     );
 
@@ -66,7 +70,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api),
+        home: SearchScreen(
+          api: api,
+          locationController: LocationController(),
+        ),
       ),
     );
 
@@ -91,7 +98,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api),
+        home: SearchScreen(
+          api: api,
+          locationController: LocationController(),
+        ),
       ),
     );
 
@@ -112,7 +122,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api),
+        home: SearchScreen(
+          api: api,
+          locationController: LocationController(),
+        ),
       ),
     );
 
@@ -132,7 +145,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: api),
+        home: SearchScreen(
+          api: api,
+          locationController: LocationController(),
+        ),
       ),
     );
 

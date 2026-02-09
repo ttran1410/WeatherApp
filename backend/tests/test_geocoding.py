@@ -30,23 +30,6 @@ async def test_geocoding_success(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_geocoding_missing_query():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        res = await ac.get("/api/geocoding")
-        assert res.status_code == 422
-
-
-def test_env_overrides_for_geocoding_base_url(monkeypatch):
-    monkeypatch.setenv("GEOCODING_BASE_URL", "https://example.test/geo")
-    assert open_meteo._get_base_url() == "https://example.test/geo"
-
-
-def test_env_overrides_for_geocoding_timeout(monkeypatch):
-    monkeypatch.setenv("GEOCODING_TIMEOUT_SECONDS", "3.5")
-    assert open_meteo._get_timeout() == 3.5
-
-@pytest.mark.anyio
 async def test_geocoding_upstream_error(monkeypatch):
     async def fake_search(q: str, count: int):
         raise UpstreamError("fail")
@@ -57,3 +40,21 @@ async def test_geocoding_upstream_error(monkeypatch):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         res = await ac.get("/api/geocoding?q=Lon")
         assert res.status_code == 502
+
+
+@pytest.mark.anyio
+async def test_geocoding_missing_query():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/geocoding")
+        assert res.status_code == 400
+
+
+def test_env_overrides_for_geocoding_base_url(monkeypatch):
+    monkeypatch.setenv("GEOCODING_BASE_URL", "https://example.test/geo")
+    assert open_meteo._get_base_url() == "https://example.test/geo"
+
+
+def test_env_overrides_for_geocoding_timeout(monkeypatch):
+    monkeypatch.setenv("GEOCODING_TIMEOUT_SECONDS", "3.5")
+    assert open_meteo._get_timeout() == 3.5

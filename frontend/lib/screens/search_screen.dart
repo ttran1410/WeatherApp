@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../controllers/location_controller.dart';
 import '../models/city_suggestion.dart';
 import '../services/api_client.dart';
 
@@ -9,10 +10,12 @@ class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
     required this.api,
+    required this.locationController,
     this.onSelected,
   });
 
   final CitySearchApi api;
+  final LocationController locationController;
   final ValueChanged<CitySuggestion>? onSelected;
 
   @override
@@ -28,7 +31,6 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   List<CitySuggestion> _suggestions = [];
-  CitySuggestion? _selected;
 
   @override
   void dispose() {
@@ -41,9 +43,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final trimmed = value.trim();
     setState(() {
       _query = value;
-      _selected = null;
       _errorMessage = null;
     });
+    widget.locationController.clearSelection();
 
     _debounce?.cancel();
 
@@ -89,11 +91,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _selectSuggestion(CitySuggestion suggestion) {
     setState(() {
-      _selected = suggestion;
       _query = suggestion.name;
       _suggestions = [];
       _controller.text = suggestion.name;
     });
+    widget.locationController.setSelectedCity(suggestion);
     widget.onSelected?.call(suggestion);
   }
 
@@ -160,14 +162,22 @@ class _SearchScreenState extends State<SearchScreen> {
                   },
                 ),
               ),
-            if (_selected != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  'Selected: ${_selected!.name}',
-                  key: const Key('selected-city'),
-                ),
-              ),
+            AnimatedBuilder(
+              animation: widget.locationController,
+              builder: (context, _) {
+                final selected = widget.locationController.selectedCity;
+                if (selected == null) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Selected: ${selected.name}',
+                    key: const Key('selected-city'),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),

@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:frontend/controllers/location_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
 import 'package:frontend/screens/search_screen.dart';
 import 'package:frontend/services/api_client.dart';
@@ -23,7 +24,10 @@ void main() {
   testWidgets('Search screen renders input', (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: SearchScreen(api: FakeApi()),
+        home: SearchScreen(
+          api: FakeApi(),
+          locationController: LocationController(),
+        ),
       ),
     );
 
