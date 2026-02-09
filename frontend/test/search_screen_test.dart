@@ -46,6 +46,16 @@ class FakeApiRecorder implements CitySearchApi {
 }
 
 void main() {
+  late LocationController locationController;
+
+  setUp(() {
+    locationController = LocationController();
+  });
+
+  tearDown(() {
+    locationController.dispose();
+  });
+
   testWidgets('shows empty state when no results', (tester) async {
     final api = FakeApiSuccess([]);
 
@@ -53,7 +63,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
-          locationController: LocationController(),
+          locationController: locationController,
         ),
       ),
     );
@@ -72,7 +82,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
-          locationController: LocationController(),
+          locationController: locationController,
         ),
       ),
     );
@@ -100,7 +110,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
-          locationController: LocationController(),
+          locationController: locationController,
         ),
       ),
     );
@@ -116,6 +126,70 @@ void main() {
     expect(find.textContaining('London'), findsWidgets);
   });
 
+  testWidgets('clears selection on query change', (tester) async {
+    final api = FakeApiSuccess([]);
+
+    locationController.setSelectedCity(
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('selected-city')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump();
+
+    expect(locationController.selectedCity, isNull);
+    expect(find.byKey(const Key('selected-city')), findsNothing);
+  });
+
+  testWidgets('does not show empty state when selected', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('London'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('selected-city')), findsOneWidget);
+    expect(find.byKey(const Key('empty-state')), findsNothing);
+  });
+
   testWidgets('shows loading indicator while waiting', (tester) async {
     final completer = Completer<List<CitySuggestion>>();
     final api = FakeApiDelayed(completer);
@@ -124,7 +198,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
-          locationController: LocationController(),
+          locationController: locationController,
         ),
       ),
     );
@@ -147,7 +221,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
-          locationController: LocationController(),
+          locationController: locationController,
         ),
       ),
     );

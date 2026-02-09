@@ -99,10 +99,20 @@ class _SearchScreenState extends State<SearchScreen> {
     widget.onSelected?.call(suggestion);
   }
 
+  bool _shouldShowNoResults() {
+    // When a city is selected, keep the empty-state hidden to avoid showing
+    // "No results" for a valid selection after the list is cleared.
+    final selected = widget.locationController.selectedCity;
+    return selected == null &&
+        _query.trim().length >= 2 &&
+        _suggestions.isEmpty &&
+        !_isLoading &&
+        _errorMessage == null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bool showNoResults =
-        _query.trim().length >= 2 && _suggestions.isEmpty && !_isLoading && _errorMessage == null;
+    final bool showNoResults = _shouldShowNoResults();
 
     return Scaffold(
       appBar: AppBar(
