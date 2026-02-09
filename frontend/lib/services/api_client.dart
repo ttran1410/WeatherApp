@@ -7,7 +7,15 @@ abstract class CitySearchApi {
   Future<List<CitySuggestion>> searchCity(String query);
 }
 
-class ApiClient implements CitySearchApi {
+abstract class CurrentConditionsApi {
+  Future<CurrentConditions> fetchCurrentConditions({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  });
+}
+
+class ApiClient implements CitySearchApi, CurrentConditionsApi {
   ApiClient({Dio? dio}) : _dio = dio ?? Dio();
 
   final Dio _dio;
@@ -41,6 +49,7 @@ class ApiClient implements CitySearchApi {
     return results;
   }
 
+  @override
   Future<CurrentConditions> fetchCurrentConditions({
     required double lat,
     required double lon,

@@ -20,11 +20,13 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final LocationController _locationController;
+  late final ApiClient _apiClient;
 
   @override
   void initState() {
     super.initState();
     _locationController = LocationController();
+    _apiClient = ApiClient();
   }
 
   @override
@@ -42,7 +44,8 @@ class _MyAppState extends State<MyApp> {
         useMaterial3: true,
       ),
       home: SearchScreen(
-        api: ApiClient(),
+        api: _apiClient,
+        currentConditionsApi: _apiClient,
         locationController: _locationController,
       ),
     );
