@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend/controllers/location_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
+import 'package:frontend/models/current_conditions.dart';
 import 'package:frontend/screens/search_screen.dart';
 import 'package:frontend/services/api_client.dart';
 
@@ -45,6 +46,51 @@ class FakeApiRecorder implements CitySearchApi {
   }
 }
 
+class FakeCurrentConditionsSuccess implements CurrentConditionsApi {
+  @override
+  Future<CurrentConditions> fetchCurrentConditions({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    return CurrentConditions(
+      time: DateTime(2026, 2, 9, 12),
+      temperature: 10.5,
+      weatherCode: 3,
+      windSpeed: 4.2,
+      windDirection: 180,
+      humidity: 60,
+      isDay: 1,
+    );
+  }
+}
+
+class FakeCurrentConditionsError implements CurrentConditionsApi {
+  @override
+  Future<CurrentConditions> fetchCurrentConditions({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    throw Exception('fail');
+  }
+}
+
+class FakeCurrentConditionsDelayed implements CurrentConditionsApi {
+  FakeCurrentConditionsDelayed(this.completer);
+
+  final Completer<CurrentConditions> completer;
+
+  @override
+  Future<CurrentConditions> fetchCurrentConditions({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) {
+    return completer.future;
+  }
+}
+
 void main() {
   late LocationController locationController;
 
@@ -63,6 +109,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -83,6 +130,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -113,6 +161,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -149,6 +198,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -179,6 +229,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -203,6 +254,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -237,6 +289,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
           onUseCurrentLocation: () {},
         ),
@@ -269,6 +322,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -286,6 +340,7 @@ void main() {
       MaterialApp(
         home: SearchScreen(
           api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
           locationController: locationController,
         ),
       ),
@@ -304,5 +359,118 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.calls, ['Lon']);
+  });
+
+  testWidgets('shows current conditions loading state', (tester) async {
+    final completer = Completer<CurrentConditions>();
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsDelayed(completer),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pump();
+
+    expect(find.byKey(const Key('current-conditions-loading')), findsOneWidget);
+
+    completer.complete(
+      CurrentConditions(
+        time: DateTime(2026, 2, 9, 12),
+        temperature: 10.5,
+        weatherCode: 3,
+        windSpeed: 4.2,
+        windDirection: 180,
+        humidity: 60,
+        isDay: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('current-conditions-data')), findsOneWidget);
+  });
+
+  testWidgets('shows current conditions error state', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsError(),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('current-conditions-error')), findsOneWidget);
+    expect(find.text('Unable to load current conditions'), findsOneWidget);
+  });
+
+  testWidgets('shows last updated timestamp on success', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('current-conditions-updated')), findsOneWidget);
   });
 }

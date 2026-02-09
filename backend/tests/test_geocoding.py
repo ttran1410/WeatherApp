@@ -7,7 +7,7 @@ from app.services import open_meteo
 from app.services.open_meteo import UpstreamError
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_geocoding_short_query():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -15,7 +15,7 @@ async def test_geocoding_short_query():
         assert res.status_code == 400
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_geocoding_success(monkeypatch):
     async def fake_search(q: str, count: int):
         return [GeocodingResult(name="London", latitude=51.5072, longitude=-0.1276)]
@@ -29,7 +29,7 @@ async def test_geocoding_success(monkeypatch):
         assert res.json()["results"][0]["name"] == "London"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_geocoding_upstream_error(monkeypatch):
     async def fake_search(q: str, count: int):
         raise UpstreamError("fail")
@@ -42,7 +42,7 @@ async def test_geocoding_upstream_error(monkeypatch):
         assert res.status_code == 502
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_geocoding_missing_query():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
