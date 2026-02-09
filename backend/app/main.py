@@ -24,8 +24,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 app.include_router(geocoding_router, prefix="/api")
-app.include_router(forecast_router, prefix="/api")
+app.include_router(forecast_router, prefix="/api")  # Includes /forecast and /daily-forecast
 
 
 @app.get("/health")

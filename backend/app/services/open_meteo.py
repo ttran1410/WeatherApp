@@ -4,7 +4,59 @@ from typing import List
 
 from pydantic import ValidationError
 
-from app.models.forecast import ForecastCurrent, ForecastResponse
+from app.models.forecast import ForecastCurrent, ForecastResponse, DailyForecastDay, DailyForecastResponse
+def _get_daily_forecast_base_url() -> str:
+    base_url = os.getenv("DAILY_FORECAST_BASE_URL")
+    if not base_url:
+        raise ValueError("DAILY_FORECAST_BASE_URL is not set")
+    return base_url
+
+def _get_daily_forecast_timeout() -> float:
+    timeout_value = os.getenv("DAILY_FORECAST_TIMEOUT_SECONDS")
+    if not timeout_value:
+        raise ValueError("DAILY_FORECAST_TIMEOUT_SECONDS is not set")
+    try:
+        return float(timeout_value)
+    except ValueError as exc:
+        raise ValueError("DAILY_FORECAST_TIMEOUT_SECONDS must be a number") from exc
+async def fetch_daily_forecast(
+    latitude: float,
+    longitude: float,
+    timezone: str = "auto",
+) -> DailyForecastResponse:
+    url = _get_daily_forecast_base_url()
+    timeout = httpx.Timeout(_get_daily_forecast_timeout())
+    params = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "timezone": timezone or "auto",
+        "daily": "temperature_2m_max,temperature_2m_min,weather_code,relative_humidity_2m_max,wind_speed_10m_max",
+    }
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.get(url, params=params)
+        if response.status_code != 200:
+            raise UpstreamError(f"Open-Meteo error: {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise UpstreamError("Open-Meteo response invalid") from exc
+        daily_data = data.get("daily") or []
+        if not daily_data:
+            raise UpstreamError("Open-Meteo response missing daily block")
+        days = []
+        for item in daily_data:
+            try:
+                days.append(DailyForecastDay(
+                    date=item.get("date"),
+                    temperature_min=item.get("temperature_min"),
+                    temperature_max=item.get("temperature_max"),
+                    weather_code=item.get("weather_code"),
+                    humidity=item.get("relative_humidity_2m_max"),
+                    wind_speed=item.get("wind_speed_10m_max"),
+                ))
+            except ValidationError as exc:
+                raise UpstreamError(f"Daily forecast parse error: {exc}")
+        return DailyForecastResponse(daily=days)
 from app.models.geocoding import GeocodingResult
 
 

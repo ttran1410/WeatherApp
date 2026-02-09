@@ -2,7 +2,62 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
-from app.models.forecast import ForecastCurrent, ForecastResponse
+from app.models.forecast import ForecastCurrent, ForecastResponse, DailyForecastDay, DailyForecastResponse
+@pytest.mark.asyncio
+async def test_daily_forecast_missing_lat():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/daily-forecast?lon=-0.1")
+        assert res.status_code == 400
+
+@pytest.mark.asyncio
+async def test_daily_forecast_missing_lon():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/daily-forecast?lat=51.5")
+        assert res.status_code == 400
+
+@pytest.mark.asyncio
+async def test_daily_forecast_invalid_lat():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/daily-forecast?lat=abc&lon=-0.1")
+        assert res.status_code == 400
+
+@pytest.mark.asyncio
+async def test_daily_forecast_success(monkeypatch):
+    async def fake_fetch_daily(lat: float, lon: float, timezone: str):
+        return DailyForecastResponse(
+            daily=[
+                DailyForecastDay(
+                    date="2026-02-09",
+                    temperature_min=10,
+                    temperature_max=15,
+                    weather_code=1,
+                    humidity=80,
+                    wind_speed=5,
+                )
+            ]
+        )
+    monkeypatch.setattr(open_meteo, "fetch_daily_forecast", fake_fetch_daily)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/daily-forecast?lat=51.5&lon=-0.1")
+        assert res.status_code == 200
+        data = res.json()
+        assert "daily" in data
+        assert data["daily"][0]["date"] == "2026-02-09"
+
+@pytest.mark.asyncio
+async def test_daily_forecast_upstream_failure(monkeypatch):
+    async def fake_fetch_daily_fail(lat: float, lon: float, timezone: str):
+        raise UpstreamError("fail")
+    monkeypatch.setattr(open_meteo, "fetch_daily_forecast", fake_fetch_daily_fail)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/api/daily-forecast?lat=51.5&lon=-0.1")
+        assert res.status_code == 502
+        assert res.json()["detail"] == "upstream_unavailable"
 from app.routes import forecast as forecast_route
 from app.services import open_meteo
 from app.services.open_meteo import UpstreamError
@@ -50,7 +105,7 @@ async def test_forecast_success(monkeypatch):
             ),
         )
 
-    monkeypatch.setattr(forecast_route, "fetch_current_conditions", fake_fetch)
+    monkeypatch.setattr(open_meteo, "fetch_current_conditions", fake_fetch)
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -65,7 +120,7 @@ async def test_forecast_upstream_error(monkeypatch):
     async def fake_fetch(lat: float, lon: float, timezone: str):
         raise UpstreamError("fail")
 
-    monkeypatch.setattr(forecast_route, "fetch_current_conditions", fake_fetch)
+    monkeypatch.setattr(open_meteo, "fetch_current_conditions", fake_fetch)
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
