@@ -9,6 +9,7 @@ import '../models/city_suggestion.dart';
 import '../models/current_conditions.dart';
 import '../services/api_client.dart';
 import '../ui/app_assets.dart';
+import '../ui/daily_forecast_section.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
@@ -750,9 +751,23 @@ class _SearchScreenState extends State<SearchScreen> {
                   if (selected == null) {
                     return const SizedBox.shrink();
                   }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: _buildCurrentConditionsCard(selected),
+                  return Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Column(
+                        children: [
+                          _buildCurrentConditionsCard(selected),
+                          if (_dailyForecastController != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: DailyForecastSection(
+                                controller: _dailyForecastController!,
+                                selectedCity: selected,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),

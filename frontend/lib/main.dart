@@ -46,6 +46,7 @@ class _MyAppState extends State<MyApp> {
       home: SearchScreen(
         api: _apiClient,
         currentConditionsApi: _apiClient,
+        dailyForecastApi: _apiClient,
         locationController: _locationController,
       ),
     );

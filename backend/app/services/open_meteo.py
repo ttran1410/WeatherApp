@@ -30,6 +30,7 @@ async def fetch_daily_forecast(
         "latitude": latitude,
         "longitude": longitude,
         "timezone": timezone or "auto",
+        "forecast_days": 10,
         "daily": "temperature_2m_max,temperature_2m_min,weather_code,relative_humidity_2m_max,wind_speed_10m_max",
     }
     async with httpx.AsyncClient(timeout=timeout) as client:
@@ -40,21 +41,30 @@ async def fetch_daily_forecast(
             data = response.json()
         except ValueError as exc:
             raise UpstreamError("Open-Meteo response invalid") from exc
-        daily_data = data.get("daily") or []
-        if not daily_data:
-            raise UpstreamError("Open-Meteo response missing daily block")
+        daily_data = data.get("daily")
+        if not daily_data or not isinstance(daily_data, dict):
+            raise UpstreamError("Open-Meteo response missing or invalid daily block")
+        # Extract columns
+        dates = daily_data.get("time")
+        tmin = daily_data.get("temperature_2m_min")
+        tmax = daily_data.get("temperature_2m_max")
+        wcode = daily_data.get("weather_code")
+        humidity = daily_data.get("relative_humidity_2m_max")
+        wind_speed = daily_data.get("wind_speed_10m_max")
+        if not all([dates, tmin, tmax, wcode, humidity, wind_speed]):
+            raise UpstreamError("Open-Meteo daily block missing required fields")
         days = []
-        for item in daily_data:
+        for i in range(len(dates)):
             try:
                 days.append(DailyForecastDay(
-                    date=item.get("date"),
-                    temperature_min=item.get("temperature_min"),
-                    temperature_max=item.get("temperature_max"),
-                    weather_code=item.get("weather_code"),
-                    humidity=item.get("relative_humidity_2m_max"),
-                    wind_speed=item.get("wind_speed_10m_max"),
+                    date=dates[i],
+                    temperature_min=tmin[i],
+                    temperature_max=tmax[i],
+                    weather_code=wcode[i],
+                    humidity=humidity[i],
+                    wind_speed=wind_speed[i],
                 ))
-            except ValidationError as exc:
+            except (ValidationError, IndexError, TypeError) as exc:
                 raise UpstreamError(f"Daily forecast parse error: {exc}")
         return DailyForecastResponse(daily=days)
 from app.models.geocoding import GeocodingResult
