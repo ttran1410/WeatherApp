@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../controllers/location_controller.dart';
 import '../models/city_suggestion.dart';
 import '../services/api_client.dart';
+import '../ui/app_assets.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
@@ -12,11 +13,13 @@ class SearchScreen extends StatefulWidget {
     required this.api,
     required this.locationController,
     this.onSelected,
+    this.onUseCurrentLocation,
   });
 
   final CitySearchApi api;
   final LocationController locationController;
   final ValueChanged<CitySuggestion>? onSelected;
+  final VoidCallback? onUseCurrentLocation;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -24,6 +27,7 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   Timer? _debounce;
   int _requestId = 0;
 
@@ -36,7 +40,20 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  void _clearQuery() {
+    _debounce?.cancel();
+    _controller.clear();
+    setState(() {
+      _query = '';
+      _suggestions = [];
+      _isLoading = false;
+      _errorMessage = null;
+    });
+    widget.locationController.clearSelection();
   }
 
   void _onQueryChanged(String value) {
@@ -83,6 +100,7 @@ class _SearchScreenState extends State<SearchScreen> {
         return;
       }
       setState(() {
+        _suggestions = [];
         _isLoading = false;
         _errorMessage = 'Unable to load suggestions';
       });
@@ -94,9 +112,159 @@ class _SearchScreenState extends State<SearchScreen> {
       _query = suggestion.name;
       _suggestions = [];
       _controller.text = suggestion.name;
+      _errorMessage = null;
     });
     widget.locationController.setSelectedCity(suggestion);
     widget.onSelected?.call(suggestion);
+  }
+
+  Widget _buildStateIllustration({
+    required IconData icon,
+    required String message,
+    Widget? illustration,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Widget? indicator,
+  }) {
+    final color = Theme.of(context).colorScheme.onSurface.withOpacity(0.7);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (illustration != null) ...[
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: illustration,
+              ),
+              const SizedBox(height: 12),
+            ],
+            Icon(icon, size: 56, color: color),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: color),
+            ),
+            if (indicator != null) ...[
+              const SizedBox(height: 12),
+              indicator,
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: onAction,
+                child: Text(actionLabel),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return _buildStateIllustration(
+      icon: Icons.cloud,
+      message: 'Fetching suggestions…',
+      indicator: const SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return _buildStateIllustration(
+      icon: Icons.cloud_off,
+      message: _errorMessage ?? 'Unable to load suggestions',
+      illustration: Image.asset(AppAssets.errorState, fit: BoxFit.contain),
+      actionLabel: 'Retry',
+      onAction: () {
+        final trimmed = _query.trim();
+        if (trimmed.length < 2) {
+          return;
+        }
+        _debounce?.cancel();
+        _search(trimmed);
+      },
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return _buildStateIllustration(
+      icon: Icons.search,
+      message: 'No results. Try another city or spelling.',
+      illustration: Image.asset(AppAssets.emptyState, fit: BoxFit.contain),
+    );
+  }
+
+  List<TextSpan> _buildHighlightedSpans({
+    required String text,
+    required String query,
+    required TextStyle baseStyle,
+    required TextStyle highlightStyle,
+  }) {
+    if (query.isEmpty) {
+      return [TextSpan(text: text, style: baseStyle)];
+    }
+
+    final lowerText = text.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final spans = <TextSpan>[];
+
+    var start = 0;
+    while (true) {
+      final index = lowerText.indexOf(lowerQuery, start);
+      if (index < 0) {
+        if (start < text.length) {
+          spans.add(TextSpan(text: text.substring(start), style: baseStyle));
+        }
+        break;
+      }
+      if (index > start) {
+        spans.add(TextSpan(text: text.substring(start, index), style: baseStyle));
+      }
+      spans.add(TextSpan(
+        text: text.substring(index, index + query.length),
+        style: highlightStyle,
+      ));
+      start = index + query.length;
+    }
+
+    return spans;
+  }
+
+  Widget _buildSuggestionTitle(BuildContext context, String text, String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      return Text(text);
+    }
+    final lowerText = text.toLowerCase();
+    final lowerQuery = trimmed.toLowerCase();
+    if (!lowerText.contains(lowerQuery)) {
+      return Text(text);
+    }
+
+    final baseStyle = DefaultTextStyle.of(context).style;
+    final highlightStyle = baseStyle.copyWith(
+      fontWeight: FontWeight.w700,
+      color: Theme.of(context).colorScheme.primary.withOpacity(0.85),
+    );
+
+    return RichText(
+      text: TextSpan(
+        children: _buildHighlightedSpans(
+          text: text,
+          query: trimmed,
+          baseStyle: baseStyle,
+          highlightStyle: highlightStyle,
+        ),
+      ),
+    );
   }
 
   bool _shouldShowNoResults() {
@@ -113,82 +281,199 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final bool showNoResults = _shouldShowNoResults();
+    final bool showLocationRow =
+        widget.onUseCurrentLocation != null && _query.trim().isEmpty;
+    final int listItemCount = _suggestions.length + (showLocationRow ? 1 : 0);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('City Search'),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              key: const Key('city-search-input'),
-              controller: _controller,
-              decoration: const InputDecoration(
-                labelText: 'Search city',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: _onQueryChanged,
-            ),
-            const SizedBox(height: 12),
-            if (_isLoading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-            if (_errorMessage != null)
-              Text(
-                _errorMessage!,
-                key: const Key('error-state'),
-                style: const TextStyle(color: Colors.red),
-              ),
-            if (showNoResults)
-              const Text(
-                'No results',
-                key: Key('empty-state'),
-              ),
-            if (_suggestions.isNotEmpty)
-              Expanded(
-                child: ListView.separated(
-                  key: const Key('suggestion-list'),
-                  itemCount: _suggestions.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = _suggestions[index];
-                    final subtitleParts = [
-                      if (item.admin1 != null && item.admin1!.isNotEmpty) item.admin1!,
-                      if (item.country != null && item.country!.isNotEmpty) item.country!,
-                    ];
-                    final subtitle = subtitleParts.join(', ');
-                    return ListTile(
-                      title: Text(item.name),
-                      subtitle: subtitle.isEmpty ? null : Text(subtitle),
-                      onTap: () => _selectSuggestion(item),
-                    );
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FocusTraversalOrder(
+                order: const NumericFocusOrder(1),
+                child: TextField(
+                  key: const Key('city-search-input'),
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    labelText: 'Search city',
+                    hintText: 'Type at least 2 letters',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.trim().isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear),
+                            onPressed: _clearQuery,
+                          ),
+                  ),
+                  onChanged: _onQueryChanged,
+                  onSubmitted: (value) {
+                    final trimmed = value.trim();
+                    if (trimmed.length < 2) {
+                      return;
+                    }
+                    _debounce?.cancel();
+                    _search(trimmed);
                   },
                 ),
               ),
-            AnimatedBuilder(
-              animation: widget.locationController,
-              builder: (context, _) {
-                final selected = widget.locationController.selectedCity;
-                if (selected == null) {
-                  return const SizedBox.shrink();
-                }
-                return Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Selected: ${selected.name}',
-                    key: const Key('selected-city'),
+              const SizedBox(height: 12),
+              if (_isLoading)
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(2),
+                  child: Semantics(
+                    liveRegion: true,
+                    label: 'Loading suggestions',
+                    child: _buildLoadingState(),
                   ),
-                );
-              },
-            ),
-          ],
+                ),
+              if (_errorMessage != null)
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(2),
+                  child: Semantics(
+                    key: const Key('error-state'),
+                    liveRegion: true,
+                    label: _errorMessage,
+                    child: _buildErrorState(),
+                  ),
+                ),
+              if (showNoResults)
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(2),
+                  child: Semantics(
+                    key: const Key('empty-state'),
+                    liveRegion: true,
+                    label: 'No results',
+                    child: _buildEmptyState(),
+                  ),
+                ),
+              if (listItemCount > 0)
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(3),
+                  child: Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Material(
+                        elevation: 1,
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ListView.separated(
+                            key: const Key('suggestion-list'),
+                            padding: EdgeInsets.zero,
+                            itemCount: listItemCount,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              if (showLocationRow && index == 0) {
+                                return Semantics(
+                                  label: 'Use current location',
+                                  button: true,
+                                  child: ListTile(
+                                    key: const Key('use-current-location'),
+                                    leading: const Icon(Icons.my_location),
+                                    title: const Text('Use current location'),
+                                    onTap: widget.onUseCurrentLocation,
+                                  ),
+                                );
+                              }
+                              final suggestionIndex = index - (showLocationRow ? 1 : 0);
+                              final item = _suggestions[suggestionIndex];
+                              final selectedCity = widget.locationController.selectedCity;
+                              final isSelected =
+                                  selectedCity != null && selectedCity.id == item.id;
+                              final subtitleParts = [
+                                if (item.admin1 != null && item.admin1!.isNotEmpty)
+                                  item.admin1!,
+                                if (item.country != null && item.country!.isNotEmpty)
+                                  item.country!,
+                              ];
+                              final subtitle = subtitleParts.join(', ');
+                              return Semantics(
+                                selected: isSelected,
+                                label: subtitle.isEmpty
+                                    ? item.name
+                                    : '${item.name}, $subtitle',
+                                child: ListTile(
+                                  leading: const Icon(Icons.location_on),
+                                  title: _buildSuggestionTitle(
+                                    context,
+                                    item.name,
+                                    _query,
+                                  ),
+                                  subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                                  selected: isSelected,
+                                  selectedTileColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withOpacity(0.08),
+                                  trailing: isSelected
+                                      ? Icon(
+                                          Icons.check_circle,
+                                          color: Theme.of(context).colorScheme.primary,
+                                        )
+                                      : null,
+                                  onTap: () => _selectSuggestion(item),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              AnimatedBuilder(
+                animation: widget.locationController,
+                builder: (context, _) {
+                  final selected = widget.locationController.selectedCity;
+                  if (selected == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return FocusTraversalOrder(
+                    order: const NumericFocusOrder(4),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Semantics(
+                        container: true,
+                        label: [
+                          selected.name,
+                          if (selected.admin1 != null && selected.admin1!.isNotEmpty)
+                            selected.admin1,
+                          if (selected.country != null && selected.country!.isNotEmpty)
+                            selected.country,
+                        ].whereType<String>().join(', '),
+                        child: ExcludeSemantics(
+                          child: Row(
+                            key: const Key('selected-city'),
+                            children: [
+                              Icon(
+                                Icons.check_circle,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text('Selected City: ${selected.name}'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
