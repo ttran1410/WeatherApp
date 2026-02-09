@@ -10,6 +10,7 @@ import '../models/current_conditions.dart';
 import '../services/api_client.dart';
 import '../ui/app_assets.dart';
 import '../ui/daily_forecast_section.dart';
+import '../ui/weather_presenter.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
@@ -310,46 +311,6 @@ class _SearchScreenState extends State<SearchScreen> {
         _errorMessage == null;
   }
 
-  String _weatherSummary(int code) {
-    if (code == 0) return 'Clear sky';
-    if (code >= 1 && code <= 3) return 'Partly cloudy';
-    if (code >= 45 && code <= 48) return 'Fog';
-    if (code >= 51 && code <= 57) return 'Drizzle';
-    if (code >= 61 && code <= 67) return 'Rain';
-    if (code >= 71 && code <= 77) return 'Snow';
-    if (code >= 80 && code <= 82) return 'Rain showers';
-    if (code >= 95 && code <= 99) return 'Thunderstorm';
-    return 'Unknown';
-  }
-
-  IconData _weatherIcon(int code) {
-    if (code == 0) return Icons.wb_sunny;
-    if (code >= 1 && code <= 3) return Icons.cloud;
-    if (code >= 45 && code <= 48) return Icons.foggy;
-    if (code >= 51 && code <= 57) return Icons.grain;
-    if (code >= 61 && code <= 67) return Icons.umbrella;
-    if (code >= 71 && code <= 77) return Icons.ac_unit;
-    if (code >= 80 && code <= 82) return Icons.grain;
-    if (code >= 95 && code <= 99) return Icons.flash_on;
-    return Icons.cloud_queue;
-  }
-
-  String _formatUpdated(BuildContext context, DateTime timestamp) {
-    final localizations = MaterialLocalizations.of(context);
-    final now = DateTime.now();
-    final timeText = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(timestamp),
-    );
-    final sameDay = now.year == timestamp.year &&
-        now.month == timestamp.month &&
-        now.day == timestamp.day;
-    if (sameDay) {
-      return 'Updated $timeText';
-    }
-    final dateText = localizations.formatShortDate(timestamp);
-    return 'Updated $dateText, $timeText';
-  }
-
   Widget _buildMetricChip({
     required IconData icon,
     required String label,
@@ -467,7 +428,7 @@ class _SearchScreenState extends State<SearchScreen> {
     CurrentConditions current,
     DateTime? lastUpdated,
   ) {
-    final summary = _weatherSummary(current.weatherCode);
+    final summary = WeatherPresenter.summary(current.weatherCode);
     return Column(
       key: const Key('current-conditions-data'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,7 +448,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(width: 12),
             Icon(
-              _weatherIcon(current.weatherCode),
+              WeatherPresenter.icon(current.weatherCode),
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 8),
@@ -541,7 +502,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if (lastUpdated != null) ...[
           const SizedBox(height: 12),
           Text(
-            _formatUpdated(context, lastUpdated),
+            WeatherPresenter.updatedLabel(context, lastUpdated),
             key: const Key('current-conditions-updated'),
             style: Theme.of(context).textTheme.bodySmall,
           ),

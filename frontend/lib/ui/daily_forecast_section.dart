@@ -4,6 +4,7 @@ import '../controllers/daily_forecast_controller.dart';
 import '../models/city_suggestion.dart';
 import '../models/daily_forecast.dart';
 import 'app_assets.dart';
+import 'weather_presenter.dart';
 
 class DailyForecastSection extends StatefulWidget {
   const DailyForecastSection({
@@ -235,7 +236,7 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
             if (!isDesktop && lastUpdated != null) ...[
               const SizedBox(height: 12),
               Text(
-                _formatUpdated(context, lastUpdated),
+                WeatherPresenter.updatedLabel(context, lastUpdated),
                 key: const Key('daily-forecast-updated'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -350,8 +351,8 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
     required bool isSelected,
     required VoidCallback onActivate,
   }) {
-    final dateText = _formatDisplayDate(day.date);
-    final summary = _weatherSummary(day.weatherCode);
+    final dateText = WeatherPresenter.displayDate(day.date);
+    final summary = WeatherPresenter.summary(day.weatherCode);
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isHovered = _hoveredDayIndex == index;
 
@@ -513,7 +514,7 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
-                _formatUpdated(context, lastUpdated),
+                WeatherPresenter.updatedLabel(context, lastUpdated),
                 key: const Key('daily-forecast-updated'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: color.withOpacity(0.92),
@@ -662,52 +663,13 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
     );
   }
 
-  String _weatherSummary(int code) {
-    if (code == 0) return 'Clear sky';
-    if (code >= 1 && code <= 3) return 'Partly cloudy';
-    if (code >= 45 && code <= 48) return 'Fog';
-    if (code >= 51 && code <= 57) return 'Drizzle';
-    if (code >= 61 && code <= 67) return 'Rain';
-    if (code >= 71 && code <= 77) return 'Snow';
-    if (code >= 80 && code <= 82) return 'Rain showers';
-    if (code >= 95 && code <= 99) return 'Thunderstorm';
-    return 'Unknown';
-  }
-
-  IconData _weatherIcon(int code) {
-    if (code == 0) return Icons.wb_sunny;
-    if (code >= 1 && code <= 3) return Icons.cloud;
-    if (code >= 45 && code <= 48) return Icons.foggy;
-    if (code >= 51 && code <= 57) return Icons.grain;
-    if (code >= 61 && code <= 67) return Icons.umbrella;
-    if (code >= 71 && code <= 77) return Icons.ac_unit;
-    if (code >= 80 && code <= 82) return Icons.grain;
-    if (code >= 95 && code <= 99) return Icons.flash_on;
-    return Icons.cloud_queue;
-  }
-
-  String? _weatherAsset(int code) {
-    if (code == 0) return AppAssets.weatherClearDay;
-    if (code >= 1 && code <= 3) return AppAssets.weatherCloudyDay;
-    if (code >= 45 && code <= 48) return AppAssets.weatherFogDay;
-    if (code >= 51 && code <= 57) return AppAssets.weatherRainDay;
-    if (code >= 61 && code <= 67) return AppAssets.weatherRainDay;
-    if (code >= 71 && code <= 77) return AppAssets.weatherSnowDay;
-    if (code >= 80 && code <= 82) return AppAssets.weatherRainDay;
-    if (code >= 95 && code <= 99) return AppAssets.weatherThunderDay;
-    return AppAssets.weatherDefault;
-  }
-
   Widget _buildWeatherVisual(
     BuildContext context,
     int code, {
     required double size,
   }) {
     final color = Theme.of(context).colorScheme.primary;
-    final assetPath = _weatherAsset(code);
-    if (assetPath == null) {
-      return Icon(_weatherIcon(code), color: color, size: size * 0.8);
-    }
+    final assetPath = WeatherPresenter.asset(code);
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.asset(
@@ -716,52 +678,10 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
         height: size,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
-          return Icon(_weatherIcon(code), color: color, size: size * 0.8);
+          return Icon(WeatherPresenter.icon(code), color: color, size: size * 0.8);
         },
       ),
     );
-  }
-
-  String _formatDisplayDate(String value) {
-    final parsed = DateTime.tryParse(value);
-    if (parsed == null) {
-      return value;
-    }
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final weekday = weekdays[parsed.weekday - 1];
-    final month = months[parsed.month - 1];
-    return '$weekday, $month ${parsed.day}';
-  }
-
-  String _formatUpdated(BuildContext context, DateTime timestamp) {
-    final localizations = MaterialLocalizations.of(context);
-    final now = DateTime.now();
-    final timeText = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(timestamp),
-    );
-    final sameDay =
-        now.year == timestamp.year &&
-        now.month == timestamp.month &&
-        now.day == timestamp.day;
-    if (sameDay) {
-      return 'Updated $timeText';
-    }
-    final dateText = localizations.formatShortDate(timestamp);
-    return 'Updated $dateText, $timeText';
   }
 
   Widget _buildMetricTile(
@@ -817,8 +737,8 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
   }
 
   Widget _buildDetailsContent(BuildContext context, DailyForecastDay day) {
-    final summary = _weatherSummary(day.weatherCode);
-    final dateText = _formatDisplayDate(day.date);
+    final summary = WeatherPresenter.summary(day.weatherCode);
+    final dateText = WeatherPresenter.displayDate(day.date);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
