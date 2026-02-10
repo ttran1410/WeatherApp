@@ -23,18 +23,38 @@ async def forecast(
     lat: str | None = Query(None),
     lon: str | None = Query(None),
     timezone: str = "auto",
+    hours: str | None = Query(None),
 ):
     latitude = _parse_coordinate(lat, "lat")
     longitude = _parse_coordinate(lon, "lon")
+    parsed_hours = 24
+    if hours is not None:
+        try:
+            parsed_hours = int(hours)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="hours_invalid")
+        parsed_hours = max(1, min(parsed_hours, 48))
     try:
-        return await open_meteo.fetch_current_conditions(latitude, longitude, timezone)
+        return await open_meteo.fetch_current_conditions(
+            latitude,
+            longitude,
+            timezone,
+            parsed_hours,
+        )
     except open_meteo.UpstreamError as exc:
         logger.warning(
             "forecast_upstream_error",
+            extra={
+                "lat": latitude,
+                "lon": longitude,
+                "timezone": timezone,
+                "hours": parsed_hours,
+                "error": str(exc),
+                "details": exc.details,
+            },
         )
         raise HTTPException(status_code=502, detail="upstream_unavailable")
 
-# --- Daily Forecast Route ---
 @router.get("/daily-forecast", response_model=DailyForecastResponse)
 async def daily_forecast(
     lat: str | None = Query(None),

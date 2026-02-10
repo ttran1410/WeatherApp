@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../models/city_suggestion.dart';
 import '../models/current_conditions.dart';
 import '../models/daily_forecast.dart';
+import '../models/hourly_forecast.dart';
 
 /// Custom exception for missing API base URL
 class MissingApiBaseUrlException implements Exception {
@@ -48,7 +49,16 @@ abstract class CurrentConditionsApi {
   });
 }
 
-class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi {
+abstract class HourlyForecastApi {
+  Future<HourlyForecastResponse> fetchHourlyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+    int hours = 24,
+  });
+}
+
+class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi, HourlyForecastApi {
   ApiClient({Dio? dio}) : _dio = dio ?? Dio();
   @override
   Future<DailyForecastResponse> fetchDailyForecast({
@@ -201,6 +211,56 @@ class ApiClient implements CitySearchApi, CurrentConditionsApi, DailyForecastApi
       rethrow;
     } catch (e) {
       throw ApiParsingException('Error parsing current conditions: $e');
+    }
+  }
+
+  @override
+  Future<HourlyForecastResponse> fetchHourlyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+    int hours = 24,
+  }) async {
+    final baseUrl = dotenv.env['API_BASE_URL'];
+    if (baseUrl == null || baseUrl.isEmpty) {
+      throw MissingApiBaseUrlException();
+    }
+    try {
+      final response = await _dio.get(
+        '$baseUrl/api/forecast',
+        queryParameters: {
+          'lat': lat,
+          'lon': lon,
+          'timezone': timezone,
+          'hours': hours,
+        },
+      );
+      if (response.statusCode != 200) {
+        throw ApiResponseException('Failed to fetch hourly forecast', response.statusCode);
+      }
+      final data = response.data;
+      if (data == null) {
+        throw ApiParsingException('Hourly forecast response is null');
+      }
+      if (data is! Map<String, dynamic>) {
+        throw ApiParsingException('Unexpected response format for hourly forecast: ${data.runtimeType}');
+      }
+      if (data['hourly'] == null) {
+        throw ApiParsingException('Hourly forecast missing in response');
+      }
+      try {
+        return HourlyForecastResponse.fromJson(data);
+      } catch (e) {
+        throw ApiParsingException('Failed to parse HourlyForecastResponse: $e');
+      }
+    } on DioError catch (e) {
+      throw ApiResponseException('Network error: ${e.message}', e.response?.statusCode);
+    } on ApiResponseException {
+      rethrow;
+    } on ApiParsingException {
+      rethrow;
+    } catch (e) {
+      throw ApiParsingException('Error parsing hourly forecast: $e');
     }
   }
 }

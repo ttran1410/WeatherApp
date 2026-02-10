@@ -47,6 +47,7 @@ class _MyAppState extends State<MyApp> {
         api: _apiClient,
         currentConditionsApi: _apiClient,
         dailyForecastApi: _apiClient,
+        hourlyForecastApi: _apiClient,
         locationController: _locationController,
       ),
     );
