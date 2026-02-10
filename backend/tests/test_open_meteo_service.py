@@ -67,6 +67,325 @@ async def test_open_meteo_current_conditions_non_200_response(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_open_meteo_current_conditions_parses_hourly_rows(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "latitude": 51.5,
+                "longitude": -0.1,
+                "timezone": "Europe/London",
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": ["2026-02-09T12:00", "2026-02-09T13:00"],
+                    "temperature_2m": [10.0, 9.8],
+                    "weather_code": [3, 2],
+                    "precipitation_probability": [20, 10],
+                    "wind_speed_10m": [4.0, 4.4],
+                    "is_day": [1, 1],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    result = await open_meteo.fetch_current_conditions(51.5, -0.1, hours=1)
+    assert len(result.hourly) == 1
+    assert result.hourly[0].temperature == 10.0
+    assert result.hourly[0].precipitation_probability == 20
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_missing_hourly_block(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                }
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError):
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_missing_hourly_fields(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": ["2026-02-09T12:00"],
+                    "temperature_2m": [10.0],
+                    "weather_code": [3],
+                    "wind_speed_10m": [4.0],
+                    "is_day": [1],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError) as exc:
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+    assert str(exc.value) == "Open-Meteo hourly block missing required fields"
+    assert exc.value.details["missing_keys"] == ["precipitation_probability"]
+    assert exc.value.details["requested_hours"] == 24
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_mismatched_hourly_lengths(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": ["2026-02-09T12:00"],
+                    "temperature_2m": [10.0, 9.8],
+                    "weather_code": [3],
+                    "precipitation_probability": [20],
+                    "wind_speed_10m": [4.0],
+                    "is_day": [1],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError) as exc:
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+    assert str(exc.value) == "Open-Meteo hourly block has mismatched field lengths"
+    assert exc.value.details["requested_hours"] == 24
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_empty_hourly_lists(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": [],
+                    "temperature_2m": [],
+                    "weather_code": [],
+                    "precipitation_probability": [],
+                    "wind_speed_10m": [],
+                    "is_day": [],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError) as exc:
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+    assert str(exc.value) == "Open-Meteo hourly block has no data"
+    assert exc.value.details["requested_hours"] == 24
+    assert exc.value.details["field_lengths"]["time"] == 0
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_non_list_hourly_field(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": ["2026-02-09T12:00"],
+                    "temperature_2m": [10.0],
+                    "weather_code": [3],
+                    "precipitation_probability": 20,
+                    "wind_speed_10m": [4.0],
+                    "is_day": [1],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError) as exc:
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+    assert str(exc.value) == "Open-Meteo hourly block missing required fields"
+    assert exc.value.details["non_list_keys"] == ["precipitation_probability"]
+    assert exc.value.details["requested_hours"] == 24
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_current_conditions_invalid_hourly_row_value(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "current": {
+                    "time": "2026-02-09T12:00",
+                    "temperature_2m": 10.5,
+                    "weather_code": 3,
+                    "wind_speed_10m": 4.2,
+                    "wind_direction_10m": 180,
+                    "relative_humidity_2m": 60,
+                    "is_day": 1,
+                },
+                "hourly": {
+                    "time": ["2026-02-09T12:00"],
+                    "temperature_2m": ["bad-temperature"],
+                    "weather_code": [3],
+                    "precipitation_probability": [20],
+                    "wind_speed_10m": [4.0],
+                    "is_day": [1],
+                },
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setenv("OPEN_METEO_FORECAST_BASE_URL", "https://example.test/forecast")
+    monkeypatch.setenv("OPEN_METEO_TIMEOUT_SECONDS", "3")
+    monkeypatch.setattr(open_meteo.httpx, "AsyncClient", lambda timeout: FakeClient())
+
+    with pytest.raises(UpstreamError) as exc:
+        await open_meteo.fetch_current_conditions(51.5, -0.1)
+    assert str(exc.value) == "Open-Meteo hourly block is invalid"
+    assert exc.value.details["row_index"] == 0
+    assert exc.value.details["requested_hours"] == 24
+    assert exc.value.details["row_summary"]["temperature"] == "str"
+
+
+@pytest.mark.asyncio
 async def test_open_meteo_daily_forecast_invalid_json_response(monkeypatch):
     class FakeResponse:
         status_code = 200

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/current_conditions_controller.dart';
 import '../controllers/daily_forecast_controller.dart';
+import '../controllers/hourly_forecast_controller.dart';
 import '../controllers/location_controller.dart';
 import '../models/city_suggestion.dart';
 import '../services/api_client.dart';
@@ -19,6 +20,7 @@ class SearchScreen extends StatefulWidget {
     required this.api,
     required this.currentConditionsApi,
     this.dailyForecastApi,
+    this.hourlyForecastApi,
     required this.locationController,
     this.onSelected,
     this.onUseCurrentLocation,
@@ -28,6 +30,7 @@ class SearchScreen extends StatefulWidget {
   final CurrentConditionsApi currentConditionsApi;
   /// DailyForecastApi is required if daily forecast functionality is needed.
   final DailyForecastApi? dailyForecastApi;
+  final HourlyForecastApi? hourlyForecastApi;
   final LocationController locationController;
   final ValueChanged<CitySuggestion>? onSelected;
   final VoidCallback? onUseCurrentLocation;
@@ -41,6 +44,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final FocusNode _focusNode = FocusNode();
   late final CurrentConditionsController _conditionsController;
   DailyForecastController? _dailyForecastController;
+  HourlyForecastController? _hourlyForecastController;
   Timer? _debounce;
   int _requestId = 0;
 
@@ -58,6 +62,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if (widget.dailyForecastApi != null) {
       _dailyForecastController = DailyForecastController(api: widget.dailyForecastApi!);
     }
+    if (widget.hourlyForecastApi != null) {
+      _hourlyForecastController = HourlyForecastController(api: widget.hourlyForecastApi!);
+    }
     // If daily forecast is required but not provided, assert for clarity.
     // assert(widget.dailyForecastApi != null, 'DailyForecastApi must be provided for daily forecast functionality.');
   }
@@ -67,6 +74,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
     _conditionsController.dispose();
     _dailyForecastController?.dispose();
+    _hourlyForecastController?.dispose();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -85,6 +93,7 @@ class _SearchScreenState extends State<SearchScreen> {
     widget.locationController.clearSelection();
     _conditionsController.clear();
     _dailyForecastController?.clear();
+    _hourlyForecastController?.clear();
   }
 
   void _onQueryChanged(String value) {
@@ -96,6 +105,7 @@ class _SearchScreenState extends State<SearchScreen> {
     widget.locationController.clearSelection();
     _conditionsController.clear();
     _dailyForecastController?.clear();
+    _hourlyForecastController?.clear();
 
     _debounce?.cancel();
 
@@ -151,6 +161,7 @@ class _SearchScreenState extends State<SearchScreen> {
     widget.locationController.setSelectedCity(suggestion);
     _conditionsController.loadForCity(suggestion);
     _dailyForecastController?.loadForCity(suggestion);
+    _hourlyForecastController?.loadForCity(suggestion);
     widget.onSelected?.call(suggestion);
   }
 

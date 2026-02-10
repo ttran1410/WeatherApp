@@ -11,8 +11,15 @@ class ForecastCurrent(BaseModel):
     is_day: int | None = None
 
 
+class ForecastHourlyPoint(BaseModel):
+    time: str
+    temperature: float
+    weather_code: int
+    precipitation_probability: float
+    wind_speed: float
+    is_day: int
 
-# --- Daily Forecast Models ---
+
 class DailyForecastDay(BaseModel):
     date: str
     temperature_min: float
@@ -29,3 +36,4 @@ class ForecastResponse(BaseModel):
     longitude: float
     timezone: str
     current: ForecastCurrent
+    hourly: list[ForecastHourlyPoint]

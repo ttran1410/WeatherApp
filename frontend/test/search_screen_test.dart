@@ -7,6 +7,7 @@ import 'package:frontend/controllers/location_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
 import 'package:frontend/models/current_conditions.dart';
 import 'package:frontend/models/daily_forecast.dart';
+import 'package:frontend/models/hourly_forecast.dart';
 import 'package:frontend/screens/search_screen.dart';
 import 'package:frontend/services/api_client.dart';
 
@@ -111,6 +112,21 @@ class FakeDailyForecastSuccess implements DailyForecastApi {
         ),
       ],
     );
+  }
+}
+
+class FakeHourlyForecastRecorder implements HourlyForecastApi {
+  final List<(double lat, double lon, String timezone, int hours)> calls = [];
+
+  @override
+  Future<HourlyForecastResponse> fetchHourlyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+    int hours = 24,
+  }) async {
+    calls.add((lat, lon, timezone, hours));
+    return const HourlyForecastResponse(hourly: []);
   }
 }
 
@@ -608,5 +624,82 @@ void main() {
     final forecastHeaderTop =
         tester.getTopLeft(find.byKey(const Key('daily-forecast-header'))).dy;
     expect(forecastHeaderTop, greaterThan(currentCardBottom));
+  });
+
+  testWidgets('selecting a suggestion triggers hourly forecast load when API is provided', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+    final hourlyApi = FakeHourlyForecastRecorder();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          hourlyForecastApi: hourlyApi,
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pumpAndSettle();
+
+    expect(hourlyApi.calls, hasLength(1));
+    expect(hourlyApi.calls.first.$1, 51.5);
+    expect(hourlyApi.calls.first.$2, -0.1);
+    expect(hourlyApi.calls.first.$3, 'auto');
+    expect(hourlyApi.calls.first.$4, 24);
+  });
+
+  testWidgets('query change after selection clears state without extra hourly fetch', (tester) async {
+    final api = FakeApiSuccess([
+      const CitySuggestion(
+        id: 1,
+        name: 'London',
+        country: 'UK',
+        admin1: 'England',
+        latitude: 51.5,
+        longitude: -0.1,
+      ),
+    ]);
+    final hourlyApi = FakeHourlyForecastRecorder();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: api,
+          currentConditionsApi: FakeCurrentConditionsSuccess(),
+          hourlyForecastApi: hourlyApi,
+          locationController: locationController,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('London, England, UK'));
+    await tester.pumpAndSettle();
+    expect(hourlyApi.calls, hasLength(1));
+
+    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+    await tester.pump();
+
+    expect(locationController.selectedCity, isNull);
+    expect(hourlyApi.calls, hasLength(1));
   });
 }
