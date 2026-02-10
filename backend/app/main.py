@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from app.routes.geocoding import router as geocoding_router
-from app.routes.forecast import router as forecast_router
+from app.routes.open_meteo import router as open_meteo_router
 import os
 
 load_dotenv()
@@ -26,7 +26,7 @@ app.add_middleware(
 
 
 app.include_router(geocoding_router, prefix="/api")
-app.include_router(forecast_router, prefix="/api")  # Includes /forecast and /daily-forecast
+app.include_router(open_meteo_router, prefix="/api")  # Includes /forecast and /daily-forecast
 
 
 @app.get("/health")

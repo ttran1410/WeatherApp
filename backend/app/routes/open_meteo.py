@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.models.forecast import ForecastResponse, DailyForecastResponse
+from app.models.open_meteo import ForecastResponse, DailyForecastResponse
 from app.services import open_meteo
 
 router = APIRouter()

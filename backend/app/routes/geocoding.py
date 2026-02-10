@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, Query
 from app.models.geocoding import GeocodingResponse
-from app.services.open_meteo import search_geocoding, UpstreamError
+from app.services.geocoding import UpstreamError, search_geocoding
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
