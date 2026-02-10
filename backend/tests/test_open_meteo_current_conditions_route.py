@@ -64,6 +64,7 @@ async def test_forecast_success(monkeypatch, async_client):
     assert res.status_code == 200
     data = res.json()
     assert data["current"]["temperature"] == 10.5
+    assert data["hourly"][0]["time"] == "2026-02-09T12:00"
     assert data["hourly"][0]["temperature"] == 10.0
     assert data["hourly"][0]["precipitation_probability"] == 20
 

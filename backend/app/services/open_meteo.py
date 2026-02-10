@@ -1,5 +1,6 @@
 import httpx
 import os
+from datetime import datetime
 
 from pydantic import ValidationError
 
@@ -105,6 +106,56 @@ def _validate_and_normalize_hourly(hourly_data: object, hours: int) -> tuple[dic
     point_count = min(hours, row_count)
     return normalized_hourly_columns, point_count
 
+
+def _compute_hourly_start_index(
+    current_time_raw: object,
+    hourly_times_raw: list,
+    hours: int,
+) -> int:
+    if not isinstance(current_time_raw, str):
+        raise UpstreamError(
+            "Open-Meteo response invalid",
+            details={
+                "current_time_type": type(current_time_raw).__name__,
+                "requested_hours": hours,
+            },
+        )
+    try:
+        current_time = datetime.fromisoformat(current_time_raw)
+    except ValueError as exc:
+        raise UpstreamError(
+            "Open-Meteo response invalid",
+            details={
+                "current_time": current_time_raw,
+                "requested_hours": hours,
+            },
+        ) from exc
+
+    for index, hourly_time_raw in enumerate(hourly_times_raw):
+        if not isinstance(hourly_time_raw, str):
+            raise UpstreamError(
+                "Open-Meteo response invalid",
+                details={
+                    "hourly_time_index": index,
+                    "hourly_time_type": type(hourly_time_raw).__name__,
+                    "requested_hours": hours,
+                },
+            )
+        try:
+            hourly_time = datetime.fromisoformat(hourly_time_raw)
+        except ValueError as exc:
+            raise UpstreamError(
+                "Open-Meteo response invalid",
+                details={
+                    "hourly_time_index": index,
+                    "hourly_time": hourly_time_raw,
+                    "requested_hours": hours,
+                },
+            ) from exc
+        if hourly_time >= current_time:
+            return index
+    return 0
+
 async def fetch_current_conditions(
     latitude: float,
     longitude: float,
@@ -143,8 +194,16 @@ async def fetch_current_conditions(
             data.get("hourly"),
             hours,
         )
+        start_index = _compute_hourly_start_index(
+            current.get("time"),
+            normalized_hourly_columns["time"],
+            hours,
+        )
+        row_count = len(normalized_hourly_columns["time"])
+        end_index = min(start_index + point_count, row_count)
+
         hourly_points = []
-        for i in range(point_count):
+        for i in range(start_index, end_index):
             try:
                 hourly_points.append(
                     ForecastHourlyPoint(

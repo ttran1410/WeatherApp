@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../ui/app_assets.dart';
 import '../ui/current_conditions_card.dart';
 import '../ui/daily_forecast_section.dart';
+import '../ui/hourly_forecast_section.dart';
 import '../ui/search_input_bar.dart';
 import '../ui/suggestions_list.dart';
 
@@ -397,6 +398,14 @@ class _SearchScreenState extends State<SearchScreen> {
                             controller: _conditionsController,
                             selectedCity: selected,
                           ),
+                          if (_hourlyForecastController != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: HourlyForecastSection(
+                                controller: _hourlyForecastController!,
+                                selectedCity: selected,
+                              ),
+                            ),
                           if (_dailyForecastController != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 12),

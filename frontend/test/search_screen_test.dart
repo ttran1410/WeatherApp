@@ -130,6 +130,29 @@ class FakeHourlyForecastRecorder implements HourlyForecastApi {
   }
 }
 
+class FakeHourlyForecastSuccess implements HourlyForecastApi {
+  @override
+  Future<HourlyForecastResponse> fetchHourlyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+    int hours = 24,
+  }) async {
+    return HourlyForecastResponse(
+      hourly: [
+        HourlyForecastPoint(
+          time: DateTime(2026, 2, 9, 12),
+          temperature: 10,
+          weatherCode: 3,
+          precipitationProbability: 20,
+          windSpeed: 4,
+          isDay: 1,
+        ),
+      ],
+    );
+  }
+}
+
 void main() {
   late LocationController locationController;
 
@@ -587,7 +610,7 @@ void main() {
     expect(find.byKey(const Key('current-conditions-updated')), findsOneWidget);
   });
 
-  testWidgets('renders daily forecast section below current conditions', (tester) async {
+  testWidgets('renders hourly section between current conditions and daily forecast', (tester) async {
     final api = FakeApiSuccess([
       const CitySuggestion(
         id: 1,
@@ -604,6 +627,7 @@ void main() {
         home: SearchScreen(
           api: api,
           currentConditionsApi: FakeCurrentConditionsSuccess(),
+          hourlyForecastApi: FakeHourlyForecastSuccess(),
           dailyForecastApi: FakeDailyForecastSuccess(),
           locationController: locationController,
         ),
@@ -617,13 +641,19 @@ void main() {
     await tester.tap(find.bySemanticsLabel('London, England, UK'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
+    expect(find.byKey(const Key('hourly-forecast-prev')), findsNothing);
+    expect(find.byKey(const Key('hourly-forecast-next')), findsNothing);
     expect(find.byKey(const Key('daily-forecast-header')), findsOneWidget);
 
     final currentCardBottom =
         tester.getBottomLeft(find.byKey(const Key('current-conditions-card'))).dy;
+    final hourlyHeaderTop =
+        tester.getTopLeft(find.byKey(const Key('hourly-forecast-header'))).dy;
     final forecastHeaderTop =
         tester.getTopLeft(find.byKey(const Key('daily-forecast-header'))).dy;
-    expect(forecastHeaderTop, greaterThan(currentCardBottom));
+    expect(hourlyHeaderTop, greaterThan(currentCardBottom));
+    expect(forecastHeaderTop, greaterThan(hourlyHeaderTop));
   });
 
   testWidgets('selecting a suggestion triggers hourly forecast load when API is provided', (tester) async {
@@ -695,11 +725,13 @@ void main() {
     await tester.tap(find.bySemanticsLabel('London, England, UK'));
     await tester.pumpAndSettle();
     expect(hourlyApi.calls, hasLength(1));
+    expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(locationController.selectedCity, isNull);
     expect(hourlyApi.calls, hasLength(1));
+    expect(find.byKey(const Key('hourly-forecast-header')), findsNothing);
   });
 }

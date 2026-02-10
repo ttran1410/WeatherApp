@@ -81,4 +81,10 @@ class WeatherPresenter {
     final dateText = localizations.formatShortDate(timestamp);
     return 'Updated $dateText, $timeText';
   }
+
+  static String displayHourLabel(BuildContext context, DateTime time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
 }
