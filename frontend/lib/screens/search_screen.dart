@@ -6,10 +6,12 @@ import '../controllers/current_conditions_controller.dart';
 import '../controllers/daily_forecast_controller.dart';
 import '../controllers/location_controller.dart';
 import '../models/city_suggestion.dart';
-import '../models/current_conditions.dart';
 import '../services/api_client.dart';
 import '../ui/app_assets.dart';
+import '../ui/current_conditions_card.dart';
 import '../ui/daily_forecast_section.dart';
+import '../ui/search_input_bar.dart';
+import '../ui/suggestions_list.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
@@ -72,6 +74,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _clearQuery() {
     _debounce?.cancel();
+    _requestId++;
     _controller.clear();
     setState(() {
       _query = '';
@@ -97,6 +100,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
 
     if (trimmed.length < 2) {
+      _requestId++;
       setState(() {
         _suggestions = [];
         _isLoading = false;
@@ -234,71 +238,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  List<TextSpan> _buildHighlightedSpans({
-    required String text,
-    required String query,
-    required TextStyle baseStyle,
-    required TextStyle highlightStyle,
-  }) {
-    if (query.isEmpty) {
-      return [TextSpan(text: text, style: baseStyle)];
-    }
-
-    final lowerText = text.toLowerCase();
-    final lowerQuery = query.toLowerCase();
-    final spans = <TextSpan>[];
-
-    var start = 0;
-    while (true) {
-      final index = lowerText.indexOf(lowerQuery, start);
-      if (index < 0) {
-        if (start < text.length) {
-          spans.add(TextSpan(text: text.substring(start), style: baseStyle));
-        }
-        break;
-      }
-      if (index > start) {
-        spans.add(TextSpan(text: text.substring(start, index), style: baseStyle));
-      }
-      spans.add(TextSpan(
-        text: text.substring(index, index + query.length),
-        style: highlightStyle,
-      ));
-      start = index + query.length;
-    }
-
-    return spans;
-  }
-
-  Widget _buildSuggestionTitle(BuildContext context, String text, String query) {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      return Text(text);
-    }
-    final lowerText = text.toLowerCase();
-    final lowerQuery = trimmed.toLowerCase();
-    if (!lowerText.contains(lowerQuery)) {
-      return Text(text);
-    }
-
-    final baseStyle = DefaultTextStyle.of(context).style;
-    final highlightStyle = baseStyle.copyWith(
-      fontWeight: FontWeight.w700,
-      color: Theme.of(context).colorScheme.primary.withOpacity(0.85),
-    );
-
-    return RichText(
-      text: TextSpan(
-        children: _buildHighlightedSpans(
-          text: text,
-          query: trimmed,
-          baseStyle: baseStyle,
-          highlightStyle: highlightStyle,
-        ),
-      ),
-    );
-  }
-
   bool _shouldShowNoResults() {
     // When a city is selected, keep the empty-state hidden to avoid showing
     // "No results" for a valid selection after the list is cleared.
@@ -308,246 +247,6 @@ class _SearchScreenState extends State<SearchScreen> {
         _suggestions.isEmpty &&
         !_isLoading &&
         _errorMessage == null;
-  }
-
-  String _weatherSummary(int code) {
-    if (code == 0) return 'Clear sky';
-    if (code >= 1 && code <= 3) return 'Partly cloudy';
-    if (code >= 45 && code <= 48) return 'Fog';
-    if (code >= 51 && code <= 57) return 'Drizzle';
-    if (code >= 61 && code <= 67) return 'Rain';
-    if (code >= 71 && code <= 77) return 'Snow';
-    if (code >= 80 && code <= 82) return 'Rain showers';
-    if (code >= 95 && code <= 99) return 'Thunderstorm';
-    return 'Unknown';
-  }
-
-  IconData _weatherIcon(int code) {
-    if (code == 0) return Icons.wb_sunny;
-    if (code >= 1 && code <= 3) return Icons.cloud;
-    if (code >= 45 && code <= 48) return Icons.foggy;
-    if (code >= 51 && code <= 57) return Icons.grain;
-    if (code >= 61 && code <= 67) return Icons.umbrella;
-    if (code >= 71 && code <= 77) return Icons.ac_unit;
-    if (code >= 80 && code <= 82) return Icons.grain;
-    if (code >= 95 && code <= 99) return Icons.flash_on;
-    return Icons.cloud_queue;
-  }
-
-  String _formatUpdated(BuildContext context, DateTime timestamp) {
-    final localizations = MaterialLocalizations.of(context);
-    final now = DateTime.now();
-    final timeText = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(timestamp),
-    );
-    final sameDay = now.year == timestamp.year &&
-        now.month == timestamp.month &&
-        now.day == timestamp.day;
-    if (sameDay) {
-      return 'Updated $timeText';
-    }
-    final dateText = localizations.formatShortDate(timestamp);
-    return 'Updated $dateText, $timeText';
-  }
-
-  Widget _buildMetricChip({
-    required IconData icon,
-    required String label,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16),
-          const SizedBox(width: 6),
-          Text(label),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCurrentConditionsCard(CitySuggestion selected) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        widget.locationController,
-        _conditionsController,
-      ]),
-      builder: (context, _) {
-        return Card(
-          key: const Key('current-conditions-card'),
-          elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.thermostat),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Current conditions',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_conditionsController.isLoading)
-                  Semantics(
-                    key: const Key('current-conditions-loading'),
-                    liveRegion: true,
-                    label: 'Loading current conditions',
-                    child: Row(
-                      children: [
-                        const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Loading current conditions…',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  )
-                else if (_conditionsController.errorMessage != null)
-                  Semantics(
-                    key: const Key('current-conditions-error'),
-                    liveRegion: true,
-                    label: _conditionsController.errorMessage,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _conditionsController.errorMessage!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          key: const Key('current-conditions-retry'),
-                          onPressed: () =>
-                              _conditionsController.loadForCity(selected),
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (_conditionsController.current != null)
-                  _buildConditionsContent(
-                    context,
-                    _conditionsController.current!,
-                    _conditionsController.lastUpdated,
-                  )
-                else
-                  Text(
-                    'Select a city to see the latest conditions.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildConditionsContent(
-    BuildContext context,
-    CurrentConditions current,
-    DateTime? lastUpdated,
-  ) {
-    final summary = _weatherSummary(current.weatherCode);
-    return Column(
-      key: const Key('current-conditions-data'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Semantics(
-              label:
-                  'Temperature ${current.temperature.toStringAsFixed(1)} degrees',
-              child: Text(
-                '${current.temperature.toStringAsFixed(1)}°',
-                style: Theme.of(context)
-                    .textTheme
-                    .displaySmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              _weatherIcon(current.weatherCode),
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                summary,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Semantics(
-              label:
-                  'Wind speed ${current.windSpeed.toStringAsFixed(1)} meters per second',
-              child: _buildMetricChip(
-                icon: Icons.air,
-                label: '${current.windSpeed.toStringAsFixed(1)} m/s',
-              ),
-            ),
-            Semantics(
-              label: 'Wind direction ${current.windDirection.toStringAsFixed(0)} degrees',
-              child: _buildMetricChip(
-                icon: Icons.explore,
-                label: '${current.windDirection.toStringAsFixed(0)}°',
-              ),
-            ),
-            if (current.humidity != null)
-              Semantics(
-                label:
-                    'Humidity ${current.humidity!.toStringAsFixed(0)} percent',
-                child: _buildMetricChip(
-                  icon: Icons.water_drop,
-                  label: '${current.humidity!.toStringAsFixed(0)}% humidity',
-                ),
-              ),
-            if (current.isDay != null)
-              Semantics(
-                label: current.isDay == 1 ? 'Daytime' : 'Nighttime',
-                child: _buildMetricChip(
-                  icon: current.isDay == 1 ? Icons.light_mode : Icons.dark_mode,
-                  label: current.isDay == 1 ? 'Day' : 'Night',
-                ),
-              ),
-          ],
-        ),
-        if (lastUpdated != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _formatUpdated(context, lastUpdated),
-            key: const Key('current-conditions-updated'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ],
-    );
   }
 
   @override
@@ -570,25 +269,10 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               FocusTraversalOrder(
                 order: const NumericFocusOrder(1),
-                child: TextField(
-                  key: const Key('city-search-input'),
+                child: SearchInputBar(
                   controller: _controller,
                   focusNode: _focusNode,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    labelText: 'Search city',
-                    hintText: 'Type at least 2 letters',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.trim().isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.clear),
-                            onPressed: _clearQuery,
-                          ),
-                  ),
+                  query: _query,
                   onChanged: _onQueryChanged,
                   onSubmitted: (value) {
                     final trimmed = value.trim();
@@ -598,6 +282,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     _debounce?.cancel();
                     _search(trimmed);
                   },
+                  onClear: _clearQuery,
                 ),
               ),
               const SizedBox(height: 12),
@@ -636,72 +321,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Material(
-                        elevation: 1,
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: ListView.separated(
-                            key: const Key('suggestion-list'),
-                            padding: EdgeInsets.zero,
-                            itemCount: listItemCount,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              if (showLocationRow && index == 0) {
-                                return Semantics(
-                                  label: 'Use current location',
-                                  button: true,
-                                  child: ListTile(
-                                    key: const Key('use-current-location'),
-                                    leading: const Icon(Icons.my_location),
-                                    title: const Text('Use current location'),
-                                    onTap: widget.onUseCurrentLocation,
-                                  ),
-                                );
-                              }
-                              final suggestionIndex = index - (showLocationRow ? 1 : 0);
-                              final item = _suggestions[suggestionIndex];
-                              final selectedCity = widget.locationController.selectedCity;
-                              final isSelected =
-                                  selectedCity != null && selectedCity.id == item.id;
-                              final subtitleParts = [
-                                if (item.admin1 != null && item.admin1!.isNotEmpty)
-                                  item.admin1!,
-                                if (item.country != null && item.country!.isNotEmpty)
-                                  item.country!,
-                              ];
-                              final subtitle = subtitleParts.join(', ');
-                              return Semantics(
-                                selected: isSelected,
-                                label: subtitle.isEmpty
-                                    ? item.name
-                                    : '${item.name}, $subtitle',
-                                child: ListTile(
-                                  leading: const Icon(Icons.location_on),
-                                  title: _buildSuggestionTitle(
-                                    context,
-                                    item.name,
-                                    _query,
-                                  ),
-                                  subtitle: subtitle.isEmpty ? null : Text(subtitle),
-                                  selected: isSelected,
-                                  selectedTileColor: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withOpacity(0.08),
-                                  trailing: isSelected
-                                      ? Icon(
-                                          Icons.check_circle,
-                                          color: Theme.of(context).colorScheme.primary,
-                                        )
-                                      : null,
-                                  onTap: () => _selectSuggestion(item),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                      child: SuggestionsList(
+                        suggestions: _suggestions,
+                        query: _query,
+                        selectedCity: widget.locationController.selectedCity,
+                        showLocationRow: showLocationRow,
+                        onUseCurrentLocation: widget.onUseCurrentLocation,
+                        onSelectSuggestion: _selectSuggestion,
                       ),
                     ),
                   ),
@@ -756,7 +382,10 @@ class _SearchScreenState extends State<SearchScreen> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Column(
                         children: [
-                          _buildCurrentConditionsCard(selected),
+                          CurrentConditionsCard(
+                            controller: _conditionsController,
+                            selectedCity: selected,
+                          ),
                           if (_dailyForecastController != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 12),
