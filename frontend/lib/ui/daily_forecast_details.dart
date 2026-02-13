@@ -41,8 +41,9 @@ class DailyForecastDetailsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     final summary = WeatherPresenter.summary(day.weatherCode);
-    final dateText = WeatherPresenter.displayDate(day.date);
+    final dateText = WeatherPresenter.displayDailyDate(day.date, now: now);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,22 +102,35 @@ Future<void> showDailyForecastDetailsSheet(
   BuildContext context,
   DailyForecastDay day,
 ) {
+  final colorScheme = Theme.of(context).colorScheme;
+  final mediaQuery = MediaQuery.of(context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: colorScheme.surface,
+    clipBehavior: Clip.antiAlias,
+    constraints: BoxConstraints(
+      minHeight: 220,
+      maxHeight: mediaQuery.size.height * 0.9,
+    ),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(
-              child: DailyForecastDetailsContent(day: day),
+      top: false,
+      child: Material(
+        color: colorScheme.surface,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 220),
+              child: SizedBox(
+                width: double.infinity,
+                child: DailyForecastDetailsContent(day: day),
+              ),
             ),
-          ],
+          ),
         ),
       ),
     ),

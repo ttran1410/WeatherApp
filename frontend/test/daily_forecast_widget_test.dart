@@ -7,6 +7,7 @@ import 'package:frontend/models/city_suggestion.dart';
 import 'package:frontend/models/daily_forecast.dart';
 import 'package:frontend/services/api_client.dart';
 import 'package:frontend/ui/daily_forecast_section.dart';
+import 'package:frontend/ui/weather_presenter.dart';
 
 class FakeDailyForecastApi implements DailyForecastApi {
   @override
@@ -45,6 +46,58 @@ class FakeDelayedDailyForecastApi implements DailyForecastApi {
   }
 }
 
+class FakeTodayDailyForecastApi implements DailyForecastApi {
+  @override
+  Future<DailyForecastResponse> fetchDailyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    return DailyForecastResponse(
+      daily: [
+        DailyForecastDay(
+          date: _todayIsoDate(),
+          temperatureMin: 10.0,
+          temperatureMax: 15.0,
+          weatherCode: 1,
+          humidity: 80.0,
+          windSpeed: 5.0,
+        ),
+      ],
+    );
+  }
+}
+
+class FakeTwoDayDailyForecastApi implements DailyForecastApi {
+  @override
+  Future<DailyForecastResponse> fetchDailyForecast({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    return DailyForecastResponse(
+      daily: const [
+        DailyForecastDay(
+          date: '2026-02-09',
+          temperatureMin: 10.0,
+          temperatureMax: 15.0,
+          weatherCode: 1,
+          humidity: 80.0,
+          windSpeed: 5.0,
+        ),
+        DailyForecastDay(
+          date: '2026-02-10',
+          temperatureMin: 7.0,
+          temperatureMax: 12.0,
+          weatherCode: 3,
+          humidity: 55.0,
+          windSpeed: 3.2,
+        ),
+      ],
+    );
+  }
+}
+
 class FakeFailingDailyForecastApi implements DailyForecastApi {
   int callCount = 0;
 
@@ -67,6 +120,15 @@ CitySuggestion _city() => const CitySuggestion(
       latitude: 51.5,
       longitude: -0.1,
     );
+
+String _formatIsoDate(DateTime date) {
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
+
+String _todayIsoDate() => _formatIsoDate(DateTime.now());
 
 Future<void> _pumpSection(
   WidgetTester tester, {
@@ -269,5 +331,92 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('shows Today label for first day in card and details', (WidgetTester tester) async {
+    final controller = DailyForecastController(api: FakeTodayDailyForecastApi());
+    final city = _city();
+    await _pumpSection(tester, controller: controller, city: city);
+
+    await tester.runAsync(() async {
+      await controller.loadForCity(city);
+    });
+    await tester.pumpAndSettle();
+
+    final dateText = WeatherPresenter.displayDate(_todayIsoDate());
+    final todayLabel = 'Today, $dateText';
+    expect(find.byKey(const Key('daily-forecast-today-badge-0')), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text(dateText), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('daily-forecast-card-0')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(todayLabel),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('mobile tap opens bottom sheet with visible details', (WidgetTester tester) async {
+    final controller = DailyForecastController(api: FakeDailyForecastApi());
+    final city = _city();
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await _pumpSection(tester, controller: controller, city: city);
+
+    await tester.runAsync(() async {
+      await controller.loadForCity(city);
+    });
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('daily-forecast-card-0')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Humidity: 80%'), findsOneWidget);
+    expect(find.text('Wind: 5.0 m/s'), findsOneWidget);
+  });
+
+  testWidgets('mobile tapping different cards shows matching day details', (WidgetTester tester) async {
+    final controller = DailyForecastController(api: FakeTwoDayDailyForecastApi());
+    final city = _city();
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await _pumpSection(tester, controller: controller, city: city);
+
+    await tester.runAsync(() async {
+      await controller.loadForCity(city);
+    });
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('daily-forecast-card-0')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Humidity: 80%'), findsOneWidget);
+    expect(find.text('Wind: 5.0 m/s'), findsOneWidget);
+
+    Navigator.of(
+      tester.element(find.byType(BottomSheet)),
+    ).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('daily-forecast-card-1')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Humidity: 55%'), findsOneWidget);
+    expect(find.text('Wind: 3.2 m/s'), findsOneWidget);
   });
 }

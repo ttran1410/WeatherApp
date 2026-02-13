@@ -29,7 +29,10 @@ class DailyForecastDayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final isToday = WeatherPresenter.isForecastDateToday(day.date, now: now);
     final dateText = WeatherPresenter.displayDate(day.date);
+    final semanticsDateText = isToday ? 'Today, $dateText' : dateText;
     final summary = WeatherPresenter.summary(day.weatherCode);
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
@@ -46,84 +49,103 @@ class DailyForecastDayCard extends StatelessWidget {
         button: true,
         hint: isDesktop ? 'Select to update details panel' : 'Opens details',
         label:
-            '$dateText. $summary. High ${day.temperatureMax.toStringAsFixed(0)} degrees. Low ${day.temperatureMin.toStringAsFixed(0)} degrees.',
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) {
-            if (!isDesktop) return;
-            onHoverChanged(true);
-          },
-          onExit: (_) {
-            if (!isDesktop) return;
-            onHoverChanged(false);
-          },
-          child: Card(
-            elevation: isDesktop && (isHovered || isSelected) ? 1.5 : 0.5,
-            color: cardColor,
-            shape: RoundedRectangleBorder(
-              side: isSelected
-                  ? BorderSide(color: scheme.primary.withOpacity(0.4))
-                  : BorderSide.none,
-              borderRadius: BorderRadius.circular(sectionRadius),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(sectionRadius),
-              onTap: onActivate,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: cardMinHeight),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Semantics(
-                          label: 'Date $dateText',
+            '$semanticsDateText. $summary. High ${day.temperatureMax.toStringAsFixed(0)} degrees. Low ${day.temperatureMin.toStringAsFixed(0)} degrees.',
+        child: ExcludeSemantics(
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) {
+              if (!isDesktop) return;
+              onHoverChanged(true);
+            },
+            onExit: (_) {
+              if (!isDesktop) return;
+              onHoverChanged(false);
+            },
+            child: Card(
+              elevation: isDesktop && (isHovered || isSelected) ? 1.5 : 0.5,
+              color: cardColor,
+              shape: RoundedRectangleBorder(
+                side: isSelected
+                    ? BorderSide(color: scheme.primary.withOpacity(0.4))
+                    : BorderSide.none,
+                borderRadius: BorderRadius.circular(sectionRadius),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(sectionRadius),
+                onTap: onActivate,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: cardMinHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Row(
+                            children: [
+                              if (isToday)
+                                Container(
+                                  key: Key('daily-forecast-today-badge-$index'),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'Today',
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: scheme.onPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              if (isToday) const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  dateText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _WeatherVisual(
+                          weatherCode: day.weatherCode,
+                          size: cardVisualSize,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
                           child: Text(
-                            dateText,
+                            summary,
                             maxLines: 1,
+                            style: Theme.of(context).textTheme.bodyMedium,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      _WeatherVisual(
-                        weatherCode: day.weatherCode,
-                        size: cardVisualSize,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          summary,
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 6),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'H ${day.temperatureMax.toStringAsFixed(0)}°',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'L ${day.temperatureMin.toStringAsFixed(0)}°',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurface.withOpacity(0.7),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'H ${day.temperatureMax.toStringAsFixed(0)}°',
-                            semanticsLabel:
-                                'High ${day.temperatureMax.toStringAsFixed(0)} degrees',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'L ${day.temperatureMin.toStringAsFixed(0)}°',
-                            semanticsLabel:
-                                'Low ${day.temperatureMin.toStringAsFixed(0)} degrees',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurface.withOpacity(0.7),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
