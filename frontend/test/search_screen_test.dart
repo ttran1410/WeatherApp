@@ -498,51 +498,66 @@ void main() {
   });
 
   testWidgets('shows current conditions loading state', (tester) async {
-    final completer = Completer<CurrentConditions>();
-    final api = FakeApiSuccess([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsDelayed(completer),
-          locationController: locationController,
+    final semantics = tester.ensureSemantics();
+    try {
+      final completer = Completer<CurrentConditions>();
+      final api = FakeApiSuccess([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
         ),
-      ),
-    );
+      ]);
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsDelayed(completer),
+            locationController: locationController,
+          ),
+        ),
+      );
 
-    await tester.tap(find.bySemanticsLabel('London, England, UK'));
-    await tester.pump();
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('current-conditions-loading')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('London, England, UK'));
+      await tester.pump();
 
-    completer.complete(
-      CurrentConditions(
-        time: DateTime(2026, 2, 9, 12),
-        temperature: 10.5,
-        weatherCode: 3,
-        windSpeed: 4.2,
-        windDirection: 180,
-        humidity: 60,
-        isDay: 1,
-      ),
-    );
-    await tester.pumpAndSettle();
+      expect(find.byKey(const Key('current-conditions-loading')), findsOneWidget);
 
-    expect(find.byKey(const Key('current-conditions-data')), findsOneWidget);
+      completer.complete(
+        CurrentConditions(
+          time: DateTime(2026, 2, 9, 12),
+          temperature: 10.5,
+          weatherCode: 3,
+          windSpeed: 4.2,
+          windDirection: 180,
+          humidity: 60,
+          isDay: 1,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('current-conditions-data')), findsOneWidget);
+      expect(find.text('11°'), findsOneWidget);
+      expect(find.text('10.5°'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Temperature 11 degrees',
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('shows current conditions error state', (tester) async {
@@ -644,6 +659,15 @@ void main() {
     expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
     expect(find.byKey(const Key('hourly-forecast-prev')), findsNothing);
     expect(find.byKey(const Key('hourly-forecast-next')), findsNothing);
+    expect(find.byKey(const Key('hourly-forecast-now-badge-0')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('hourly-forecast-card-0')),
+        matching: find.text('11°'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('10°'), findsNothing);
     expect(find.byKey(const Key('daily-forecast-header')), findsOneWidget);
 
     final currentCardBottom =

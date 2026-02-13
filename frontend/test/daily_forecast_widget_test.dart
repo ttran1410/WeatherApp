@@ -247,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Humidity: 80%'), findsOneWidget);
-    expect(find.text('Wind: 5.0 m/s'), findsOneWidget);
+    expect(find.text('Wind: 5 m/s'), findsOneWidget);
   });
 
   testWidgets('uses list on narrow screens and grid on wide screens', (WidgetTester tester) async {
@@ -383,7 +383,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('Humidity: 80%'), findsOneWidget);
-    expect(find.text('Wind: 5.0 m/s'), findsOneWidget);
+    expect(find.text('Wind: 5 m/s'), findsOneWidget);
   });
 
   testWidgets('mobile tapping different cards shows matching day details', (WidgetTester tester) async {
@@ -406,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Humidity: 80%'), findsOneWidget);
-    expect(find.text('Wind: 5.0 m/s'), findsOneWidget);
+    expect(find.text('Wind: 5 m/s'), findsOneWidget);
 
     Navigator.of(
       tester.element(find.byType(BottomSheet)),
@@ -417,6 +417,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Humidity: 55%'), findsOneWidget);
-    expect(find.text('Wind: 3.2 m/s'), findsOneWidget);
+    expect(find.text('Wind: 3 m/s'), findsOneWidget);
   });
 }

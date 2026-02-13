@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../controllers/current_conditions_controller.dart';
 import '../models/city_suggestion.dart';
 import '../models/current_conditions.dart';
+import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class CurrentConditionsCard extends StatelessWidget {
@@ -122,9 +123,9 @@ class _ConditionsContent extends StatelessWidget {
         Row(
           children: [
             Semantics(
-              label: 'Temperature ${current.temperature.toStringAsFixed(1)} degrees',
+              label: 'Temperature ${WeatherFormatters.formatTemperatureSemantics(current.temperature)}',
               child: Text(
-                '${current.temperature.toStringAsFixed(1)}°',
+                WeatherFormatters.formatTemperature(current.temperature),
                 style: Theme.of(context)
                     .textTheme
                     .displaySmall
@@ -151,27 +152,25 @@ class _ConditionsContent extends StatelessWidget {
           runSpacing: 8,
           children: [
             Semantics(
-              label:
-                  'Wind speed ${current.windSpeed.toStringAsFixed(1)} meters per second',
+              label: WeatherFormatters.formatWindSpeedSemantics(current.windSpeed),
               child: _MetricChip(
                 icon: Icons.air,
-                label: '${current.windSpeed.toStringAsFixed(1)} m/s',
+                label: WeatherFormatters.formatWindSpeed(current.windSpeed),
               ),
             ),
             Semantics(
-              label:
-                  'Wind direction ${current.windDirection.toStringAsFixed(0)} degrees',
+              label: WeatherFormatters.formatWindDirectionSemantics(current.windDirection),
               child: _MetricChip(
                 icon: Icons.explore,
-                label: '${current.windDirection.toStringAsFixed(0)}°',
+                label: WeatherFormatters.formatWindDirection(current.windDirection),
               ),
             ),
             if (current.humidity != null)
               Semantics(
-                label: 'Humidity ${current.humidity!.toStringAsFixed(0)} percent',
+                label: WeatherFormatters.formatHumiditySemantics(current.humidity!),
                 child: _MetricChip(
                   icon: Icons.water_drop,
-                  label: '${current.humidity!.toStringAsFixed(0)}% humidity',
+                  label: '${WeatherFormatters.formatHumidity(current.humidity!)} humidity',
                 ),
               ),
             if (current.isDay != null)

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:frontend/controllers/current_conditions_controller.dart';
 import 'package:frontend/controllers/hourly_forecast_controller.dart';
 import 'package:frontend/models/city_suggestion.dart';
+import 'package:frontend/models/current_conditions.dart';
 import 'package:frontend/models/hourly_forecast.dart';
 import 'package:frontend/services/api_client.dart';
 import 'package:frontend/ui/hourly_forecast_section.dart';
@@ -58,6 +60,21 @@ class FakeFailingHourlyForecastApi implements HourlyForecastApi {
   }
 }
 
+class FakeCurrentConditionsApi implements CurrentConditionsApi {
+  FakeCurrentConditionsApi(this.result);
+
+  final CurrentConditions result;
+
+  @override
+  Future<CurrentConditions> fetchCurrentConditions({
+    required double lat,
+    required double lon,
+    String timezone = 'auto',
+  }) async {
+    return result;
+  }
+}
+
 CitySuggestion _city() => const CitySuggestion(
       id: 1,
       name: 'London',
@@ -88,6 +105,7 @@ HourlyForecastPoint _point({
 Future<void> _pumpSection(
   WidgetTester tester, {
   required HourlyForecastController controller,
+  CurrentConditionsController? currentConditionsController,
   required CitySuggestion city,
 }) async {
   await tester.pumpWidget(
@@ -95,6 +113,7 @@ Future<void> _pumpSection(
       home: Scaffold(
         body: HourlyForecastSection(
           controller: controller,
+          currentConditionsController: currentConditionsController,
           selectedCity: city,
         ),
       ),
@@ -188,7 +207,7 @@ void main() {
     expect(find.byKey(const Key('hourly-forecast-card-1')), findsOneWidget);
   });
 
-  testWidgets('shows one Now badge at index 0', (tester) async {
+  testWidgets('shows one Now badge at index 0 when current conditions are available', (tester) async {
     final now = DateTime.now();
     final api = FakeHourlyForecastApi(
       HourlyForecastResponse(
@@ -196,6 +215,62 @@ void main() {
           _point(time: now.add(const Duration(hours: 2)), temperature: 14, precipitationProbability: 0),
           _point(time: now.subtract(const Duration(minutes: 10)), temperature: 11, precipitationProbability: 0),
           _point(time: now.add(const Duration(minutes: 40)), temperature: 12, precipitationProbability: 0),
+        ],
+      ),
+    );
+    final controller = HourlyForecastController(api: api);
+    final currentController = CurrentConditionsController(
+      api: FakeCurrentConditionsApi(
+        CurrentConditions(
+          time: now,
+          temperature: 9.6,
+          weatherCode: 3,
+          windSpeed: 4.2,
+          windDirection: 180,
+          humidity: 60,
+          isDay: 1,
+        ),
+      ),
+    );
+    final city = _city();
+
+    await _pumpSection(
+      tester,
+      controller: controller,
+      currentConditionsController: currentController,
+      city: city,
+    );
+
+    await tester.runAsync(() async {
+      await currentController.loadForCity(city);
+      await controller.loadForCity(city);
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('hourly-forecast-now-badge-0')), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) {
+      final key = widget.key;
+      return key is ValueKey<String> && key.value.startsWith('hourly-forecast-now-badge-');
+    }), findsOneWidget);
+    expect(find.byKey(const Key('hourly-forecast-now-badge-1')), findsNothing);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('10°'), findsOneWidget);
+  });
+
+  testWidgets('does not show Now badge when current conditions are unavailable', (tester) async {
+    final api = FakeHourlyForecastApi(
+      HourlyForecastResponse(
+        hourly: [
+          _point(
+            time: DateTime(2026, 2, 10, 12),
+            temperature: 11,
+            precipitationProbability: 0,
+          ),
+          _point(
+            time: DateTime(2026, 2, 10, 13),
+            temperature: 12,
+            precipitationProbability: 0,
+          ),
         ],
       ),
     );
@@ -209,13 +284,9 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('hourly-forecast-now-badge-0')), findsOneWidget);
-    expect(find.byWidgetPredicate((widget) {
-      final key = widget.key;
-      return key is ValueKey<String> && key.value.startsWith('hourly-forecast-now-badge-');
-    }), findsOneWidget);
-    expect(find.byKey(const Key('hourly-forecast-now-badge-1')), findsNothing);
-    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Now'), findsNothing);
+    expect(find.byKey(const Key('hourly-forecast-now-badge-0')), findsNothing);
+    expect(find.text('12:00'), findsOneWidget);
   });
 
   testWidgets('shows precipitation chip only when probability is greater than zero', (tester) async {

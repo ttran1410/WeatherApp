@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/daily_forecast.dart';
+import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class DailyForecastDetailsPanel extends StatelessWidget {
@@ -71,13 +72,13 @@ class DailyForecastDetailsContent extends StatelessWidget {
           children: [
             _TempValue(
               label: 'High',
-              value: '${day.temperatureMax.toStringAsFixed(0)}°',
+              value: WeatherFormatters.formatTemperature(day.temperatureMax),
               emphasize: true,
             ),
             const SizedBox(width: 24),
             _TempValue(
               label: 'Low',
-              value: '${day.temperatureMin.toStringAsFixed(0)}°',
+              value: WeatherFormatters.formatTemperature(day.temperatureMin),
             ),
           ],
         ),
@@ -85,13 +86,13 @@ class DailyForecastDetailsContent extends StatelessWidget {
         _MetricTile(
           icon: Icons.water_drop,
           label: 'Humidity',
-          value: '${day.humidity.toStringAsFixed(0)}%',
+          value: WeatherFormatters.formatHumidity(day.humidity),
         ),
         const SizedBox(height: 8),
         _MetricTile(
           icon: Icons.air,
           label: 'Wind',
-          value: '${day.windSpeed.toStringAsFixed(1)} m/s',
+          value: WeatherFormatters.formatWindSpeed(day.windSpeed),
         ),
       ],
     );

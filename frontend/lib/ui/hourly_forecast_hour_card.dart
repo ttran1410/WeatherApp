@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/hourly_forecast.dart';
+import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class HourlyForecastHourCard extends StatelessWidget {
@@ -25,8 +26,9 @@ class HourlyForecastHourCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final summary = WeatherPresenter.summary(point.weatherCode);
-    final temperature = '${point.temperature.toStringAsFixed(0)}°';
-    final precipLabel = '${point.precipitationProbability.toStringAsFixed(0)}%';
+    final temperature = WeatherFormatters.formatTemperature(point.temperature);
+    final precipLabel =
+        WeatherFormatters.formatPrecipProbability(point.precipitationProbability);
 
     final cardColor = scheme.surface;
     final borderColor = isNow ? scheme.primary : scheme.outlineVariant;

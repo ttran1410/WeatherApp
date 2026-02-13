@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/daily_forecast.dart';
+import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class DailyForecastDayCard extends StatelessWidget {
@@ -49,7 +50,7 @@ class DailyForecastDayCard extends StatelessWidget {
         button: true,
         hint: isDesktop ? 'Select to update details panel' : 'Opens details',
         label:
-            '$semanticsDateText. $summary. High ${day.temperatureMax.toStringAsFixed(0)} degrees. Low ${day.temperatureMin.toStringAsFixed(0)} degrees.',
+            '$semanticsDateText. $summary. High ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMax)}. Low ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMin)}.',
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -131,13 +132,13 @@ class DailyForecastDayCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'H ${day.temperatureMax.toStringAsFixed(0)}°',
+                              'H ${WeatherFormatters.formatTemperature(day.temperatureMax)}',
                               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'L ${day.temperatureMin.toStringAsFixed(0)}°',
+                              'L ${WeatherFormatters.formatTemperature(day.temperatureMin)}',
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurface.withOpacity(0.7),
                               ),
