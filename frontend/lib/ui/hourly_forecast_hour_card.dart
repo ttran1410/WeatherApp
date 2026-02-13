@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/hourly_forecast.dart';
+import 'app_assets.dart';
+import 'status_weather.dart';
 import 'weather_formatters.dart';
-import 'weather_presenter.dart';
 
 class HourlyForecastHourCard extends StatelessWidget {
   const HourlyForecastHourCard({
@@ -21,14 +22,16 @@ class HourlyForecastHourCard extends StatelessWidget {
   final int index;
   final String hourLabel;
   final bool isNow;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final summary = WeatherPresenter.summary(point.weatherCode);
+    final summary = _statusWeather.getText(point.weatherCode);
     final temperature = WeatherFormatters.formatTemperature(point.temperature);
-    final precipLabel =
-        WeatherFormatters.formatPrecipProbability(point.precipitationProbability);
+    final precipLabel = WeatherFormatters.formatPrecipProbability(
+      point.precipitationProbability,
+    );
 
     final cardColor = scheme.surface;
     final borderColor = isNow ? scheme.primary : scheme.outlineVariant;
@@ -37,7 +40,8 @@ class HourlyForecastHourCard extends StatelessWidget {
       hourLabel,
       summary,
       '$temperature temperature',
-      if (point.precipitationProbability > 0) '$precipLabel precipitation probability',
+      if (point.precipitationProbability > 0)
+        '$precipLabel precipitation probability',
     ];
 
     return Semantics(
@@ -63,17 +67,21 @@ class HourlyForecastHourCard extends StatelessWidget {
                     if (isNow)
                       Container(
                         key: Key('hourly-forecast-now-badge-$index'),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: scheme.primary,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           'Now',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: scheme.onPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                     if (isNow) const SizedBox(width: 6),
@@ -83,9 +91,8 @@ class HourlyForecastHourCard extends StatelessWidget {
                           hourLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                   ],
@@ -93,10 +100,26 @@ class HourlyForecastHourCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(
-                      WeatherPresenter.icon(point.weatherCode),
-                      color: scheme.primary,
-                      size: 20,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        _statusWeather.getImageForContext(
+                          code: point.weatherCode,
+                          context: WeatherIconContext.hourlyCard,
+                          isDay: point.isDay,
+                        ),
+                        key: Key('hourly-forecast-weather-icon-$index'),
+                        width: 20,
+                        height: 20,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(
+                            _statusWeather.fallbackIcon(point.weatherCode),
+                            color: scheme.primary,
+                            size: 20,
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -112,15 +135,18 @@ class HourlyForecastHourCard extends StatelessWidget {
                 const Spacer(),
                 Text(
                   temperature,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (point.precipitationProbability > 0) ...[
                   const SizedBox(height: 6),
                   Container(
                     key: Key('hourly-forecast-precip-$index'),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(999),
@@ -128,7 +154,16 @@ class HourlyForecastHourCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.water_drop, size: 12),
+                        Image.asset(
+                          AppAssets.metricPrecipitationProbability,
+                          key: Key('hourly-forecast-precip-icon-$index'),
+                          width: 12,
+                          height: 12,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(Icons.water_drop, size: 12);
+                          },
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           precipLabel,

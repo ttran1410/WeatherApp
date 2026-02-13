@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/daily_forecast.dart';
+import 'status_weather.dart';
 import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class DailyForecastDetailsPanel extends StatelessWidget {
-  const DailyForecastDetailsPanel({
-    super.key,
-    required this.day,
-  });
+  const DailyForecastDetailsPanel({super.key, required this.day});
 
   static const double sectionRadius = 16;
 
@@ -31,28 +29,23 @@ class DailyForecastDetailsPanel extends StatelessWidget {
 }
 
 class DailyForecastDetailsContent extends StatelessWidget {
-  const DailyForecastDetailsContent({
-    super.key,
-    required this.day,
-  });
+  const DailyForecastDetailsContent({super.key, required this.day});
 
   static const double detailVisualSize = 30;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   final DailyForecastDay day;
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final summary = WeatherPresenter.summary(day.weatherCode);
+    final summary = _statusWeather.getText(day.weatherCode);
     final dateText = WeatherPresenter.displayDailyDate(day.date, now: now);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          dateText,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text(dateText, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -61,10 +54,7 @@ class DailyForecastDetailsContent extends StatelessWidget {
               size: detailVisualSize,
             ),
             const SizedBox(width: 8),
-            Text(
-              summary,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(summary, style: Theme.of(context).textTheme.titleMedium),
           ],
         ),
         const SizedBox(height: 16),
@@ -193,12 +183,13 @@ class _TempValue extends StatelessWidget {
         Text(
           value,
           style: emphasize
-              ? Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700)
+              ? Theme.of(
+                  context,
+                ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)
               : Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.72),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withOpacity(0.72),
                 ),
         ),
       ],
@@ -207,28 +198,30 @@ class _TempValue extends StatelessWidget {
 }
 
 class _WeatherVisual extends StatelessWidget {
-  const _WeatherVisual({
-    required this.weatherCode,
-    required this.size,
-  });
+  const _WeatherVisual({required this.weatherCode, required this.size});
 
   final int weatherCode;
   final double size;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
-    final assetPath = WeatherPresenter.asset(weatherCode);
+    final assetPath = _statusWeather.getImageForContext(
+      code: weatherCode,
+      context: WeatherIconContext.detailsPanel,
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.asset(
         assetPath,
+        key: const Key('daily-forecast-details-weather-icon'),
         width: size,
         height: size,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
           return Icon(
-            WeatherPresenter.icon(weatherCode),
+            _statusWeather.fallbackIcon(weatherCode),
             color: color,
             size: size * 0.8,
           );

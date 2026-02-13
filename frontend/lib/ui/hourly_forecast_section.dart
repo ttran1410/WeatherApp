@@ -34,6 +34,7 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
   static const int _scrollCardStep = 3;
 
   final ScrollController _scrollController = ScrollController();
+  late Listenable _mergedListenable;
   bool _canScrollBackward = false;
   bool _canScrollForward = false;
   bool _isTimelineHovered = false;
@@ -41,7 +42,18 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
   @override
   void initState() {
     super.initState();
+    _mergedListenable = _buildMergedListenable();
     _scrollController.addListener(_updateScrollButtons);
+  }
+
+  @override
+  void didUpdateWidget(covariant HourlyForecastSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.currentConditionsController !=
+            widget.currentConditionsController) {
+      _mergedListenable = _buildMergedListenable();
+    }
   }
 
   @override
@@ -49,6 +61,16 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
     _scrollController.removeListener(_updateScrollButtons);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Listenable _buildMergedListenable() {
+    return Listenable.merge(
+      [
+        widget.controller,
+        if (widget.currentConditionsController != null)
+          widget.currentConditionsController!,
+      ],
+    );
   }
 
   void _scheduleScrollButtonsUpdate() {
@@ -107,16 +129,9 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
   Widget build(BuildContext context) {
     final bool isDesktop = MediaQuery.of(context).size.width >= _desktopBreakpoint;
     final bool showDesktopArrows = isDesktop && _isTimelineHovered;
-    final mergedListenable = Listenable.merge(
-      [
-        widget.controller,
-        if (widget.currentConditionsController != null)
-          widget.currentConditionsController!,
-      ],
-    );
 
     return AnimatedBuilder(
-      animation: mergedListenable,
+      animation: _mergedListenable,
       builder: (context, _) {
         if (widget.controller.isLoading) {
           return const HourlyForecastLoadingState();

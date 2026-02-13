@@ -30,11 +30,21 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
   static const double _desktopBreakpoint = 1024;
 
   late final DailyForecastViewModel _viewModel;
+  late Listenable _mergedListenable;
 
   @override
   void initState() {
     super.initState();
     _viewModel = DailyForecastViewModel();
+    _mergedListenable = _buildMergedListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant DailyForecastSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _mergedListenable = _buildMergedListenable();
+    }
   }
 
   @override
@@ -43,10 +53,14 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
     super.dispose();
   }
 
+  Listenable _buildMergedListenable() {
+    return Listenable.merge([widget.controller, _viewModel]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([widget.controller, _viewModel]),
+      animation: _mergedListenable,
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -69,7 +83,8 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
                     : () => widget.controller.loadForCity(widget.selectedCity!),
               );
             }
-            final days = widget.controller.forecast?.daily ?? const <DailyForecastDay>[];
+            final days =
+                widget.controller.forecast?.daily ?? const <DailyForecastDay>[];
             if (days.isEmpty) {
               return DailyForecastEmptyState(
                 onRefresh: widget.selectedCity == null
@@ -112,6 +127,9 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
           children: [
             DailyForecastHeader(
               isDesktop: isDesktop,
+              weatherCode: isDesktop
+                  ? days[selectedIndex].weatherCode
+                  : days.first.weatherCode,
               lastUpdated: lastUpdated,
               refreshEnabled: widget.selectedCity != null,
               onRefresh: widget.selectedCity == null
@@ -145,9 +163,7 @@ class _DailyForecastSectionState extends State<DailyForecastSection> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _buildForecastList(context, days, isDesktop: true),
-        ),
+        Expanded(child: _buildForecastList(context, days, isDesktop: true)),
         const SizedBox(width: 16),
         SizedBox(
           width: 320,

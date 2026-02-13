@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'app_assets.dart';
-
 class WeatherPresenter {
   const WeatherPresenter._();
 
@@ -28,42 +26,6 @@ class WeatherPresenter {
     'Nov',
     'Dec',
   ];
-
-  static String summary(int code) {
-    if (code == 0) return 'Clear sky';
-    if (code >= 1 && code <= 3) return 'Partly cloudy';
-    if (code >= 45 && code <= 48) return 'Fog';
-    if (code >= 51 && code <= 57) return 'Drizzle';
-    if (code >= 61 && code <= 67) return 'Rain';
-    if (code >= 71 && code <= 77) return 'Snow';
-    if (code >= 80 && code <= 82) return 'Rain showers';
-    if (code >= 95 && code <= 99) return 'Thunderstorm';
-    return 'Unknown';
-  }
-
-  static IconData icon(int code) {
-    if (code == 0) return Icons.wb_sunny;
-    if (code >= 1 && code <= 3) return Icons.cloud;
-    if (code >= 45 && code <= 48) return Icons.foggy;
-    if (code >= 51 && code <= 57) return Icons.grain;
-    if (code >= 61 && code <= 67) return Icons.umbrella;
-    if (code >= 71 && code <= 77) return Icons.ac_unit;
-    if (code >= 80 && code <= 82) return Icons.grain;
-    if (code >= 95 && code <= 99) return Icons.flash_on;
-    return Icons.cloud_queue;
-  }
-
-  static String asset(int code) {
-    if (code == 0) return AppAssets.weatherClearDay;
-    if (code >= 1 && code <= 3) return AppAssets.weatherCloudyDay;
-    if (code >= 45 && code <= 48) return AppAssets.weatherFogDay;
-    if (code >= 51 && code <= 57) return AppAssets.weatherRainDay;
-    if (code >= 61 && code <= 67) return AppAssets.weatherRainDay;
-    if (code >= 71 && code <= 77) return AppAssets.weatherSnowDay;
-    if (code >= 80 && code <= 82) return AppAssets.weatherRainDay;
-    if (code >= 95 && code <= 99) return AppAssets.weatherThunderDay;
-    return AppAssets.weatherDefault;
-  }
 
   static String displayDate(String value) {
     final parsed = _parseForecastDate(value);
@@ -99,7 +61,8 @@ class WeatherPresenter {
     final timeText = localizations.formatTimeOfDay(
       TimeOfDay.fromDateTime(timestamp),
     );
-    final sameDay = now.year == timestamp.year &&
+    final sameDay =
+        now.year == timestamp.year &&
         now.month == timestamp.month &&
         now.day == timestamp.day;
     if (sameDay) {

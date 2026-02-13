@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/daily_forecast.dart';
+import 'status_weather.dart';
 import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
@@ -27,6 +28,7 @@ class DailyForecastDayCard extends StatelessWidget {
   final bool isHovered;
   final VoidCallback onActivate;
   final ValueChanged<bool> onHoverChanged;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +36,14 @@ class DailyForecastDayCard extends StatelessWidget {
     final isToday = WeatherPresenter.isForecastDateToday(day.date, now: now);
     final dateText = WeatherPresenter.displayDate(day.date);
     final semanticsDateText = isToday ? 'Today, $dateText' : dateText;
-    final summary = WeatherPresenter.summary(day.weatherCode);
+    final summary = _statusWeather.getText(day.weatherCode);
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
     final Color cardColor = isSelected
         ? scheme.primary.withOpacity(0.08)
         : isHovered
-            ? scheme.surfaceContainerLow
-            : scheme.surface;
+        ? scheme.surfaceContainerLow
+        : scheme.surface;
 
     return Tooltip(
       message: isDesktop ? 'Select day details' : 'View details',
@@ -77,7 +79,10 @@ class DailyForecastDayCard extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: cardMinHeight),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         Flexible(
@@ -86,18 +91,23 @@ class DailyForecastDayCard extends StatelessWidget {
                               if (isToday)
                                 Container(
                                   key: Key('daily-forecast-today-badge-$index'),
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: scheme.primary,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
                                     'Today',
-                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                      color: scheme.onPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: scheme.onPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                   ),
                                 ),
                               if (isToday) const SizedBox(width: 6),
@@ -133,15 +143,15 @@ class DailyForecastDayCard extends StatelessWidget {
                           children: [
                             Text(
                               'H ${WeatherFormatters.formatTemperature(day.temperatureMax)}',
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             Text(
                               'L ${WeatherFormatters.formatTemperature(day.temperatureMin)}',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurface.withOpacity(0.7),
-                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: scheme.onSurface.withOpacity(0.7),
+                                  ),
                             ),
                           ],
                         ),
@@ -159,28 +169,30 @@ class DailyForecastDayCard extends StatelessWidget {
 }
 
 class _WeatherVisual extends StatelessWidget {
-  const _WeatherVisual({
-    required this.weatherCode,
-    required this.size,
-  });
+  const _WeatherVisual({required this.weatherCode, required this.size});
 
   final int weatherCode;
   final double size;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
-    final assetPath = WeatherPresenter.asset(weatherCode);
+    final assetPath = _statusWeather.getImageForContext(
+      code: weatherCode,
+      context: WeatherIconContext.dailyCard,
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Image.asset(
         assetPath,
+        key: const Key('daily-forecast-card-weather-icon'),
         width: size,
         height: size,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
           return Icon(
-            WeatherPresenter.icon(weatherCode),
+            _statusWeather.fallbackIcon(weatherCode),
             color: color,
             size: size * 0.8,
           );
