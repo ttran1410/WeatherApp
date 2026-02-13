@@ -52,7 +52,7 @@ class DailyForecastDayCard extends StatelessWidget {
         button: true,
         hint: isDesktop ? 'Select to update details panel' : 'Opens details',
         label:
-            '$semanticsDateText. $summary. High ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMax)}. Low ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMin)}.',
+          '$semanticsDateText. $summary. Low ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMin)}. High ${WeatherFormatters.formatTemperatureSemantics(day.temperatureMax)}.',
         child: ExcludeSemantics(
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -142,16 +142,16 @@ class DailyForecastDayCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'H ${WeatherFormatters.formatTemperature(day.temperatureMax)}',
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
                               'L ${WeatherFormatters.formatTemperature(day.temperatureMin)}',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: scheme.onSurface.withOpacity(0.7),
                                   ),
+                            ),
+                            Text(
+                              'H ${WeatherFormatters.formatTemperature(day.temperatureMax)}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),

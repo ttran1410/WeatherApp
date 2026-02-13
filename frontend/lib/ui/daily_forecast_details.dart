@@ -61,14 +61,14 @@ class DailyForecastDetailsContent extends StatelessWidget {
         Row(
           children: [
             _TempValue(
-              label: 'High',
-              value: WeatherFormatters.formatTemperature(day.temperatureMax),
-              emphasize: true,
+              label: 'Low',
+              value: WeatherFormatters.formatTemperature(day.temperatureMin),
             ),
             const SizedBox(width: 24),
             _TempValue(
-              label: 'Low',
-              value: WeatherFormatters.formatTemperature(day.temperatureMin),
+              label: 'High',
+              value: WeatherFormatters.formatTemperature(day.temperatureMax),
+              emphasize: true,
             ),
           ],
         ),

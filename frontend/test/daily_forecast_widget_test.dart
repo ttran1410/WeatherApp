@@ -379,7 +379,7 @@ void main() {
 
     expect(
       find.bySemanticsLabel(
-        'Mon, Feb 9. Cloudy. High 15 degrees. Low 10 degrees.',
+        'Mon, Feb 9. Cloudy. Low 10 degrees. High 15 degrees.',
       ),
       findsOneWidget,
     );
