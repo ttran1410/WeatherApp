@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'app_assets.dart';
+import 'status_weather.dart';
 import 'weather_presenter.dart';
 
 class DailyForecastHeader extends StatelessWidget {
@@ -8,15 +8,18 @@ class DailyForecastHeader extends StatelessWidget {
     super.key,
     this.isSkeleton = false,
     this.isDesktop = false,
+    this.weatherCode,
     this.lastUpdated,
     this.onRefresh,
     this.refreshEnabled = false,
   });
 
   static const double radius = 12;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   final bool isSkeleton;
   final bool isDesktop;
+  final int? weatherCode;
   final DateTime? lastUpdated;
   final VoidCallback? onRefresh;
   final bool refreshEnabled;
@@ -43,12 +46,20 @@ class DailyForecastHeader extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Image.asset(
-              AppAssets.forecastHeader,
+              _statusWeather.getImageForContext(
+                code: weatherCode ?? -1,
+                context: WeatherIconContext.sectionHeader,
+              ),
+              key: const Key('daily-forecast-header-icon'),
               width: 20,
               height: 20,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
-                return Icon(Icons.calendar_month, size: 18, color: color);
+                return Icon(
+                  _statusWeather.fallbackIcon(weatherCode),
+                  size: 18,
+                  color: color,
+                );
               },
             ),
           ),
@@ -67,15 +78,19 @@ class DailyForecastHeader extends StatelessWidget {
               child: Text(
                 WeatherPresenter.updatedLabel(context, lastUpdated!),
                 key: const Key('daily-forecast-updated'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: color.withOpacity(0.92),
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: color.withOpacity(0.92)),
               ),
             ),
           if (!isSkeleton)
             IconButton(
               onPressed: refreshEnabled ? onRefresh : null,
-              icon: Icon(Icons.refresh, size: 18, color: color.withOpacity(0.9)),
+              icon: Icon(
+                Icons.refresh,
+                size: 18,
+                color: color.withOpacity(0.9),
+              ),
               splashRadius: 18,
               tooltip: 'Refresh forecast',
             ),

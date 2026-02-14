@@ -403,6 +403,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               padding: const EdgeInsets.only(top: 12),
                               child: HourlyForecastSection(
                                 controller: _hourlyForecastController!,
+                                currentConditionsController: _conditionsController,
                                 selectedCity: selected,
                               ),
                             ),

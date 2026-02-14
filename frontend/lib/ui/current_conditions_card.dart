@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../controllers/current_conditions_controller.dart';
 import '../models/city_suggestion.dart';
 import '../models/current_conditions.dart';
+import 'app_assets.dart';
+import 'status_weather.dart';
+import 'weather_formatters.dart';
 import 'weather_presenter.dart';
 
 class CurrentConditionsCard extends StatelessWidget {
@@ -23,7 +26,9 @@ class CurrentConditionsCard extends StatelessWidget {
         return Card(
           key: const Key('current-conditions-card'),
           elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -104,17 +109,15 @@ class CurrentConditionsCard extends StatelessWidget {
 }
 
 class _ConditionsContent extends StatelessWidget {
-  const _ConditionsContent({
-    required this.current,
-    required this.lastUpdated,
-  });
+  const _ConditionsContent({required this.current, required this.lastUpdated});
 
   final CurrentConditions current;
   final DateTime? lastUpdated;
+  static const StatusWeather _statusWeather = StatusWeather();
 
   @override
   Widget build(BuildContext context) {
-    final summary = WeatherPresenter.summary(current.weatherCode);
+    final summary = _statusWeather.getText(current.weatherCode);
     return Column(
       key: const Key('current-conditions-data'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,19 +125,36 @@ class _ConditionsContent extends StatelessWidget {
         Row(
           children: [
             Semantics(
-              label: 'Temperature ${current.temperature.toStringAsFixed(1)} degrees',
+              label:
+                  'Temperature ${WeatherFormatters.formatTemperatureSemantics(current.temperature)}',
               child: Text(
-                '${current.temperature.toStringAsFixed(1)}°',
-                style: Theme.of(context)
-                    .textTheme
-                    .displaySmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                WeatherFormatters.formatTemperature(current.temperature),
+                style: Theme.of(
+                  context,
+                ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 12),
-            Icon(
-              WeatherPresenter.icon(current.weatherCode),
-              color: Theme.of(context).colorScheme.primary,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                _statusWeather.getImageForContext(
+                  code: current.weatherCode,
+                  context: WeatherIconContext.currentCard,
+                  isDay: current.isDay,
+                ),
+                key: const Key('current-conditions-weather-icon'),
+                width: 22,
+                height: 22,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Icon(
+                    _statusWeather.fallbackIcon(current.weatherCode),
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 20,
+                  );
+                },
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -151,34 +171,57 @@ class _ConditionsContent extends StatelessWidget {
           runSpacing: 8,
           children: [
             Semantics(
-              label:
-                  'Wind speed ${current.windSpeed.toStringAsFixed(1)} meters per second',
+              label: WeatherFormatters.formatWindSpeedSemantics(
+                current.windSpeed,
+              ),
               child: _MetricChip(
-                icon: Icons.air,
-                label: '${current.windSpeed.toStringAsFixed(1)} m/s',
+                iconAssetPath: AppAssets.metricWindSpeed,
+                iconFallback: Icons.air,
+                iconKey: const Key('current-conditions-metric-wind-speed-icon'),
+                label: WeatherFormatters.formatWindSpeed(current.windSpeed),
               ),
             ),
             Semantics(
-              label:
-                  'Wind direction ${current.windDirection.toStringAsFixed(0)} degrees',
+              label: WeatherFormatters.formatWindDirectionSemantics(
+                current.windDirection,
+              ),
               child: _MetricChip(
-                icon: Icons.explore,
-                label: '${current.windDirection.toStringAsFixed(0)}°',
+                iconAssetPath: AppAssets.metricWindDirection,
+                iconFallback: Icons.explore,
+                iconKey: const Key(
+                  'current-conditions-metric-wind-direction-icon',
+                ),
+                label: WeatherFormatters.formatWindDirection(
+                  current.windDirection,
+                ),
               ),
             ),
             if (current.humidity != null)
               Semantics(
-                label: 'Humidity ${current.humidity!.toStringAsFixed(0)} percent',
+                label: WeatherFormatters.formatHumiditySemantics(
+                  current.humidity!,
+                ),
                 child: _MetricChip(
-                  icon: Icons.water_drop,
-                  label: '${current.humidity!.toStringAsFixed(0)}% humidity',
+                  iconAssetPath: AppAssets.metricHumidity,
+                  iconFallback: Icons.water_drop,
+                  iconKey: const Key('current-conditions-metric-humidity-icon'),
+                  label:
+                      '${WeatherFormatters.formatHumidity(current.humidity!)} humidity',
                 ),
               ),
             if (current.isDay != null)
               Semantics(
                 label: current.isDay == 1 ? 'Daytime' : 'Nighttime',
                 child: _MetricChip(
-                  icon: current.isDay == 1 ? Icons.light_mode : Icons.dark_mode,
+                  iconAssetPath: current.isDay == 1
+                      ? AppAssets.metricDay
+                      : AppAssets.metricNight,
+                  iconFallback: current.isDay == 1
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                  iconKey: const Key(
+                    'current-conditions-metric-day-night-icon',
+                  ),
                   label: current.isDay == 1 ? 'Day' : 'Night',
                 ),
               ),
@@ -199,11 +242,15 @@ class _ConditionsContent extends StatelessWidget {
 
 class _MetricChip extends StatelessWidget {
   const _MetricChip({
-    required this.icon,
+    required this.iconAssetPath,
+    required this.iconFallback,
+    required this.iconKey,
     required this.label,
   });
 
-  final IconData icon;
+  final String iconAssetPath;
+  final IconData iconFallback;
+  final Key iconKey;
   final String label;
 
   @override
@@ -217,7 +264,16 @@ class _MetricChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16),
+          Image.asset(
+            iconAssetPath,
+            key: iconKey,
+            width: 16,
+            height: 16,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              return Icon(iconFallback, size: 16);
+            },
+          ),
           const SizedBox(width: 6),
           Text(label),
         ],

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/current_conditions_controller.dart';
 import '../controllers/hourly_forecast_controller.dart';
 import '../models/city_suggestion.dart';
+import '../models/current_conditions.dart';
 import '../models/hourly_forecast.dart';
 import 'hourly_forecast_header.dart';
 import 'hourly_forecast_hour_card.dart';
@@ -12,10 +14,12 @@ class HourlyForecastSection extends StatefulWidget {
   const HourlyForecastSection({
     super.key,
     required this.controller,
+    this.currentConditionsController,
     required this.selectedCity,
   });
 
   final HourlyForecastController controller;
+  final CurrentConditionsController? currentConditionsController;
   final CitySuggestion? selectedCity;
 
   static const double sectionRadius = 16;
@@ -30,6 +34,7 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
   static const int _scrollCardStep = 3;
 
   final ScrollController _scrollController = ScrollController();
+  late Listenable _mergedListenable;
   bool _canScrollBackward = false;
   bool _canScrollForward = false;
   bool _isTimelineHovered = false;
@@ -37,7 +42,18 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
   @override
   void initState() {
     super.initState();
+    _mergedListenable = _buildMergedListenable();
     _scrollController.addListener(_updateScrollButtons);
+  }
+
+  @override
+  void didUpdateWidget(covariant HourlyForecastSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.currentConditionsController !=
+            widget.currentConditionsController) {
+      _mergedListenable = _buildMergedListenable();
+    }
   }
 
   @override
@@ -45,6 +61,16 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
     _scrollController.removeListener(_updateScrollButtons);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Listenable _buildMergedListenable() {
+    return Listenable.merge(
+      [
+        widget.controller,
+        if (widget.currentConditionsController != null)
+          widget.currentConditionsController!,
+      ],
+    );
   }
 
   void _scheduleScrollButtonsUpdate() {
@@ -105,7 +131,7 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
     final bool showDesktopArrows = isDesktop && _isTimelineHovered;
 
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: _mergedListenable,
       builder: (context, _) {
         if (widget.controller.isLoading) {
           return const HourlyForecastLoadingState();
@@ -119,8 +145,11 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
           );
         }
 
-        final points =
-            widget.controller.forecast?.hourly ?? const <HourlyForecastPoint>[];
+        final points = _buildTimelinePoints(
+          forecastPoints:
+              widget.controller.forecast?.hourly ?? const <HourlyForecastPoint>[],
+          current: widget.currentConditionsController?.current,
+        );
         if (points.isEmpty) {
           return HourlyForecastEmptyState(
             onRefresh: widget.selectedCity == null
@@ -130,7 +159,7 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
         }
 
         _scheduleScrollButtonsUpdate();
-        const nowIndex = 0;
+        final hasCurrentNow = widget.currentConditionsController?.current != null;
 
         return Card(
           elevation: 1,
@@ -202,7 +231,7 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
                             separatorBuilder: (_, __) => const SizedBox(width: 10),
                             itemBuilder: (context, index) {
                               final point = points[index];
-                              final isNow = index == nowIndex;
+                              final isNow = hasCurrentNow && index == 0;
                               final hourLabel = isNow
                                   ? 'Now'
                                   : WeatherPresenter.displayHourLabel(context, point.time);
@@ -234,5 +263,39 @@ class _HourlyForecastSectionState extends State<HourlyForecastSection> {
         );
       },
     );
+  }
+
+  List<HourlyForecastPoint> _buildTimelinePoints({
+    required List<HourlyForecastPoint> forecastPoints,
+    required CurrentConditions? current,
+  }) {
+    if (current == null) {
+      return forecastPoints;
+    }
+
+    final nowPoint = HourlyForecastPoint(
+      time: current.time,
+      temperature: current.temperature,
+      weatherCode: current.weatherCode,
+      precipitationProbability: 0,
+      windSpeed: current.windSpeed,
+      isDay: current.isDay ?? 1,
+    );
+
+    if (forecastPoints.isEmpty) {
+      return [nowPoint];
+    }
+
+    final remainingPoints = _isSameHour(forecastPoints.first.time, current.time)
+        ? forecastPoints.skip(1)
+        : forecastPoints;
+    return [nowPoint, ...remainingPoints];
+  }
+
+  bool _isSameHour(DateTime first, DateTime second) {
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day &&
+        first.hour == second.hour;
   }
 }

@@ -182,7 +182,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('empty-state')), findsOneWidget);
-    expect(find.text('No results. Try another city or spelling.'), findsOneWidget);
+    expect(
+      find.text('No results. Try another city or spelling.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows error state on failure', (tester) async {
@@ -330,6 +333,7 @@ void main() {
     expect(find.text('Fetching suggestions…'), findsOneWidget);
 
     completer.complete([]);
+    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -423,126 +427,173 @@ void main() {
     expect(api.calls, ['Lon']);
   });
 
-  testWidgets('ignores stale results when query is cleared during an in-flight request', (tester) async {
-    final completer = Completer<List<CitySuggestion>>();
-    final api = FakeApiDelayed(completer);
+  testWidgets(
+    'ignores stale results when query is cleared during an in-flight request',
+    (tester) async {
+      final completer = Completer<List<CitySuggestion>>();
+      final api = FakeApiDelayed(completer);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsSuccess(),
-          locationController: locationController,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsSuccess(),
+            locationController: locationController,
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.clear));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
 
-    completer.complete([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('suggestion-list')), findsNothing);
-    expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
-  });
-
-  testWidgets('ignores stale results when query becomes shorter than two characters', (tester) async {
-    final completer = Completer<List<CitySuggestion>>();
-    final api = FakeApiDelayed(completer);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsSuccess(),
-          locationController: locationController,
+      completer.complete([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
         ),
-      ),
-    );
+      ]);
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
+      expect(find.byKey(const Key('suggestion-list')), findsNothing);
+      expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
+    },
+  );
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'L');
-    await tester.pumpAndSettle();
+  testWidgets(
+    'ignores stale results when query becomes shorter than two characters',
+    (tester) async {
+      final completer = Completer<List<CitySuggestion>>();
+      final api = FakeApiDelayed(completer);
 
-    completer.complete([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsSuccess(),
+            locationController: locationController,
+          ),
+        ),
+      );
 
-    expect(find.byKey(const Key('suggestion-list')), findsNothing);
-    expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
-  });
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'L');
+      await tester.pumpAndSettle();
+
+      completer.complete([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
+        ),
+      ]);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('suggestion-list')), findsNothing);
+      expect(find.bySemanticsLabel('London, England, UK'), findsNothing);
+    },
+  );
 
   testWidgets('shows current conditions loading state', (tester) async {
-    final completer = Completer<CurrentConditions>();
-    final api = FakeApiSuccess([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsDelayed(completer),
-          locationController: locationController,
+    final semantics = tester.ensureSemantics();
+    try {
+      final completer = Completer<CurrentConditions>();
+      final api = FakeApiSuccess([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
         ),
-      ),
-    );
+      ]);
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsDelayed(completer),
+            locationController: locationController,
+          ),
+        ),
+      );
 
-    await tester.tap(find.bySemanticsLabel('London, England, UK'));
-    await tester.pump();
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('current-conditions-loading')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('London, England, UK'));
+      await tester.pump();
 
-    completer.complete(
-      CurrentConditions(
-        time: DateTime(2026, 2, 9, 12),
-        temperature: 10.5,
-        weatherCode: 3,
-        windSpeed: 4.2,
-        windDirection: 180,
-        humidity: 60,
-        isDay: 1,
-      ),
-    );
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('current-conditions-loading')),
+        findsOneWidget,
+      );
 
-    expect(find.byKey(const Key('current-conditions-data')), findsOneWidget);
+      completer.complete(
+        CurrentConditions(
+          time: DateTime(2026, 2, 9, 12),
+          temperature: 10.5,
+          weatherCode: 3,
+          windSpeed: 4.2,
+          windDirection: 180,
+          humidity: 60,
+          isDay: 1,
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('current-conditions-data')), findsOneWidget);
+      expect(
+        find.byKey(const Key('current-conditions-weather-icon')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('current-conditions-metric-wind-speed-icon')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('current-conditions-metric-wind-direction-icon')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('current-conditions-metric-humidity-icon')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('current-conditions-metric-day-night-icon')),
+        findsOneWidget,
+      );
+      expect(find.text('11°'), findsOneWidget);
+      expect(find.text('10.5°'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'Temperature 11 degrees',
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('shows current conditions error state', (tester) async {
@@ -610,128 +661,153 @@ void main() {
     expect(find.byKey(const Key('current-conditions-updated')), findsOneWidget);
   });
 
-  testWidgets('renders hourly section between current conditions and daily forecast', (tester) async {
-    final api = FakeApiSuccess([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsSuccess(),
-          hourlyForecastApi: FakeHourlyForecastSuccess(),
-          dailyForecastApi: FakeDailyForecastSuccess(),
-          locationController: locationController,
+  testWidgets(
+    'renders hourly section between current conditions and daily forecast',
+    (tester) async {
+      final api = FakeApiSuccess([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
         ),
-      ),
-    );
+      ]);
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.bySemanticsLabel('London, England, UK'));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
-    expect(find.byKey(const Key('hourly-forecast-prev')), findsNothing);
-    expect(find.byKey(const Key('hourly-forecast-next')), findsNothing);
-    expect(find.byKey(const Key('daily-forecast-header')), findsOneWidget);
-
-    final currentCardBottom =
-        tester.getBottomLeft(find.byKey(const Key('current-conditions-card'))).dy;
-    final hourlyHeaderTop =
-        tester.getTopLeft(find.byKey(const Key('hourly-forecast-header'))).dy;
-    final forecastHeaderTop =
-        tester.getTopLeft(find.byKey(const Key('daily-forecast-header'))).dy;
-    expect(hourlyHeaderTop, greaterThan(currentCardBottom));
-    expect(forecastHeaderTop, greaterThan(hourlyHeaderTop));
-  });
-
-  testWidgets('selecting a suggestion triggers hourly forecast load when API is provided', (tester) async {
-    final api = FakeApiSuccess([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-    final hourlyApi = FakeHourlyForecastRecorder();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsSuccess(),
-          hourlyForecastApi: hourlyApi,
-          locationController: locationController,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsSuccess(),
+            hourlyForecastApi: FakeHourlyForecastSuccess(),
+            dailyForecastApi: FakeDailyForecastSuccess(),
+            locationController: locationController,
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.bySemanticsLabel('London, England, UK'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('London, England, UK'));
+      await tester.pumpAndSettle();
 
-    expect(hourlyApi.calls, hasLength(1));
-    expect(hourlyApi.calls.first.$1, 51.5);
-    expect(hourlyApi.calls.first.$2, -0.1);
-    expect(hourlyApi.calls.first.$3, 'auto');
-    expect(hourlyApi.calls.first.$4, 24);
-  });
-
-  testWidgets('query change after selection clears state without extra hourly fetch', (tester) async {
-    final api = FakeApiSuccess([
-      const CitySuggestion(
-        id: 1,
-        name: 'London',
-        country: 'UK',
-        admin1: 'England',
-        latitude: 51.5,
-        longitude: -0.1,
-      ),
-    ]);
-    final hourlyApi = FakeHourlyForecastRecorder();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: api,
-          currentConditionsApi: FakeCurrentConditionsSuccess(),
-          hourlyForecastApi: hourlyApi,
-          locationController: locationController,
+      expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
+      expect(find.byKey(const Key('hourly-forecast-prev')), findsNothing);
+      expect(find.byKey(const Key('hourly-forecast-next')), findsNothing);
+      expect(
+        find.byKey(const Key('hourly-forecast-now-badge-0')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('hourly-forecast-card-0')),
+          matching: find.text('11°'),
         ),
-      ),
-    );
+        findsOneWidget,
+      );
+      expect(find.text('10°'), findsNothing);
+      expect(find.byKey(const Key('daily-forecast-header')), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pumpAndSettle();
+      final allElements = tester.allElements.toList();
+      final currentCardIndex = allElements.indexOf(
+        find.byKey(const Key('current-conditions-card')).evaluate().single,
+      );
+      final hourlyHeaderIndex = allElements.indexOf(
+        find.byKey(const Key('hourly-forecast-header')).evaluate().single,
+      );
+      final dailyHeaderIndex = allElements.indexOf(
+        find.byKey(const Key('daily-forecast-header')).evaluate().single,
+      );
+      expect(hourlyHeaderIndex, greaterThan(currentCardIndex));
+      expect(dailyHeaderIndex, greaterThan(hourlyHeaderIndex));
+    },
+  );
 
-    await tester.tap(find.bySemanticsLabel('London, England, UK'));
-    await tester.pumpAndSettle();
-    expect(hourlyApi.calls, hasLength(1));
-    expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
+  testWidgets(
+    'selecting a suggestion triggers hourly forecast load when API is provided',
+    (tester) async {
+      final api = FakeApiSuccess([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
+        ),
+      ]);
+      final hourlyApi = FakeHourlyForecastRecorder();
 
-    await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsSuccess(),
+            hourlyForecastApi: hourlyApi,
+            locationController: locationController,
+          ),
+        ),
+      );
 
-    expect(locationController.selectedCity, isNull);
-    expect(hourlyApi.calls, hasLength(1));
-    expect(find.byKey(const Key('hourly-forecast-header')), findsNothing);
-  });
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('London, England, UK'));
+      await tester.pumpAndSettle();
+
+      expect(hourlyApi.calls, hasLength(1));
+      expect(hourlyApi.calls.first.$1, 51.5);
+      expect(hourlyApi.calls.first.$2, -0.1);
+      expect(hourlyApi.calls.first.$3, 'auto');
+      expect(hourlyApi.calls.first.$4, 24);
+    },
+  );
+
+  testWidgets(
+    'query change after selection clears state without extra hourly fetch',
+    (tester) async {
+      final api = FakeApiSuccess([
+        const CitySuggestion(
+          id: 1,
+          name: 'London',
+          country: 'UK',
+          admin1: 'England',
+          latitude: 51.5,
+          longitude: -0.1,
+        ),
+      ]);
+      final hourlyApi = FakeHourlyForecastRecorder();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentConditionsApi: FakeCurrentConditionsSuccess(),
+            hourlyForecastApi: hourlyApi,
+            locationController: locationController,
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lo');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('London, England, UK'));
+      await tester.pumpAndSettle();
+      expect(hourlyApi.calls, hasLength(1));
+      expect(find.byKey(const Key('hourly-forecast-header')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('city-search-input')), 'Lon');
+      await tester.pumpAndSettle();
+
+      expect(locationController.selectedCity, isNull);
+      expect(hourlyApi.calls, hasLength(1));
+      expect(find.byKey(const Key('hourly-forecast-header')), findsNothing);
+    },
+  );
 }
